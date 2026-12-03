@@ -7,6 +7,11 @@
  * and its content is never overwritten, so an administrator can edit the page
  * freely; the plugin only creates it when it is missing.
  *
+ * Layout: the page is given the theme's full-width / no-sidebar page template
+ * when the theme has one and the page still uses the default template. An
+ * administrator can pick another template (or the theme default) in Settings;
+ * only templates the active theme offers are accepted.
+ *
  * @package WPEventList
  */
 
@@ -36,6 +41,71 @@ class WPEL_Pages {
 		return 0;
 	}
 
+	/** Template names that mean "no sidebar", best first. Blank-canvas templates (no header or menu) are left out on purpose. */
+	const FULL_WIDTH_RE = array(
+		'/no[\s_-]*sidebar|without[\s_-]*sidebar|sidebar[\s_-]*less/i',
+		'/full[\s_-]*width|fullwidth|full[\s_-]*page/i',
+		'/\bwide\b/i',
+	);
+	const NOT_CANVAS_RE = '/canvas|blank|empty|landing/i';
+
+	/** The active theme's page templates: file => name ('default' is not listed). */
+	public static function templates() {
+		$theme = wp_get_theme();
+		$list  = $theme ? $theme->get_page_templates( null, 'page' ) : array();
+		return is_array( $list ) ? $list : array();
+	}
+
+	/** The theme's full-width / no-sidebar page template file, or '' when it has none. */
+	public static function full_width_template() {
+		$list = self::templates();
+		foreach ( self::FULL_WIDTH_RE as $re ) {
+			foreach ( $list as $file => $name ) {
+				$hay = $name . ' ' . $file;
+				if ( preg_match( $re, $hay ) && ! preg_match( self::NOT_CANVAS_RE, $hay ) ) {
+					return (string) $file;
+				}
+			}
+		}
+		return '';
+	}
+
+	/** The page's current template file, or 'default'. */
+	public static function current_template( $id ) {
+		$slug = $id ? (string) get_page_template_slug( $id ) : '';
+		return '' === $slug ? 'default' : $slug;
+	}
+
+	/**
+	 * Set the page template. $choice null: the full-width one, only while the
+	 * page still uses the default. A string: that template (or 'default'),
+	 * accepted only if the active theme offers it.
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function apply_template( $id, $choice = null ) {
+		if ( ! $id ) {
+			return new WP_Error( 'wpel_page', __( 'The Event List page is missing.', 'wp-event-list' ) );
+		}
+		if ( null === $choice ) {
+			$file = self::full_width_template();
+			if ( '' === $file || 'default' !== self::current_template( $id ) ) {
+				return true; // Nothing to offer, or an administrator already chose one.
+			}
+		} else {
+			$file = is_string( $choice ) ? $choice : '';
+			if ( 'default' !== $file && ! array_key_exists( $file, self::templates() ) ) {
+				return new WP_Error( 'wpel_template', __( 'That page layout is not offered by the active theme.', 'wp-event-list' ) );
+			}
+		}
+		if ( self::current_template( $id ) === $file ) {
+			return true;
+		}
+		update_post_meta( $id, '_wp_page_template', $file );
+		WPEL_Audit::log( 'page_template', 'page', (int) $id, $file );
+		return true;
+	}
+
 	/** Published page URL, or '' when the page is missing or not published. */
 	public static function url() {
 		$id = self::page_id();
@@ -51,6 +121,7 @@ class WPEL_Pages {
 		$id = self::page_id();
 		if ( $id ) {
 			update_option( self::OPTION, $id, false );
+			self::apply_template( $id );
 			return $id;
 		}
 		$new = wp_insert_post(
@@ -70,6 +141,7 @@ class WPEL_Pages {
 		}
 		update_option( self::OPTION, (int) $new, false );
 		WPEL_Audit::log( 'page_create', 'page', (int) $new, self::TITLE );
+		self::apply_template( (int) $new );
 		return (int) $new;
 	}
 }

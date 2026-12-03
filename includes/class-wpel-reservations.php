@@ -229,9 +229,9 @@ class WPEL_Reservations {
 		header( 'Content-Disposition: attachment; filename="event-list-reservations-' . gmdate( 'Y-m-d' ) . '.csv"' );
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- UTF-8 BOM so Excel reads accents.
-		fputcsv( $out, array( 'Reserved at', 'Campaign', 'Event date', 'Place', 'Item', 'Quantity', 'Name', 'Email', 'Phone', 'Confirmation', 'Status' ) );
+		fputcsv( $out, array( 'Reserved at', 'Campaign', 'Event date', 'Place', 'Item', 'Quantity', 'Name', 'Email', 'Phone', 'Confirmation', 'Status', 'Attended' ) );
 		foreach ( $rows as $row ) {
-			$cells = array( $row->created_at, $row->event_title, $row->event_start, $row->location, $row->item_name, (int) $row->qty, $row->name, $row->email, $row->phone, $row->confirmation, $row->status );
+			$cells = array( $row->created_at, $row->event_title, $row->event_start, $row->location, $row->item_name, (int) $row->qty, $row->name, $row->email, $row->phone, $row->confirmation, $row->status, '' ); // Attended: left blank to tick on the day.
 			fputcsv( $out, array_map( array( 'WPEL_Util', 'csv_safe' ), array_map( 'strval', $cells ) ) );
 		}
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose

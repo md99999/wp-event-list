@@ -21,6 +21,8 @@ class WPEL_Admin {
 		return array(
 			'wpel-events'       => array( __( 'Campaigns & Items', 'wp-event-list' ), WPEL_DB::CAP, 'events.php' ),
 			'wpel-reservations' => array( __( 'Reservations Report', 'wp-event-list' ), WPEL_DB::CAP_REPORTS, 'reservations.php' ),
+			'wpel-attendees'    => array( __( 'Attendees Report', 'wp-event-list' ), WPEL_DB::CAP_REPORTS, 'attendees.php' ),
+			'wpel-checkin'      => array( __( 'Check-in Sheet', 'wp-event-list' ), WPEL_DB::CAP_REPORTS, 'checkin.php' ),
 			'wpel-settings'     => array( __( 'Settings', 'wp-event-list' ), 'manage_options', 'settings.php' ),
 		);
 	}
@@ -38,6 +40,8 @@ class WPEL_Admin {
 		'wpel_purge_event'     => array( 'purge_event', 'id', 'manage_options' ),
 		'wpel_cancel'          => array( 'cancel', 'id', 'wpel_reports' ),
 		'wpel_export'          => array( 'export', '', 'wpel_reports' ),
+		'wpel_cancel_attendee' => array( 'cancel_attendee', 'id', 'wpel_reports' ),
+		'wpel_export_attendees' => array( 'export_attendees', '', 'wpel_reports' ),
 		'wpel_save_settings'   => array( 'save_settings', '', 'manage_options' ),
 		'wpel_setup_page'      => array( 'setup_page', '', 'manage_options' ),
 		'wpel_health_check'    => array( 'health_check', '', 'manage_options' ),
@@ -283,10 +287,11 @@ class WPEL_Admin {
 		}
 		WPEL_Util::notice(
 			sprintf(
-				/* translators: 1: number of items, 2: number of reservations */
-				__( 'Campaign deleted permanently, with %1$s items and %2$s reservations.', 'wp-event-list' ),
+				/* translators: 1: number of items, 2: number of reservations, 3: number of attendance sign-ups */
+				__( 'Campaign deleted permanently, with %1$s items, %2$s reservations and %3$s attendance sign-ups.', 'wp-event-list' ),
 				number_format_i18n( $result['items'] ),
-				number_format_i18n( $result['reservations'] )
+				number_format_i18n( $result['reservations'] ),
+				number_format_i18n( $result['attendees'] )
 			)
 		);
 		self::go( 'wpel-events', array( 'view' => 'archived' ) );
@@ -312,6 +317,28 @@ class WPEL_Admin {
 
 	public static function handle_export() {
 		WPEL_Reservations::export_csv( WPEL_Reservations::filters_from( self::posted() ) );
+	}
+
+	public static function handle_cancel_attendee( $id ) {
+		$result = WPEL_Attendees::cancel( $id );
+		if ( is_wp_error( $result ) ) {
+			self::notice_error( $result );
+		} else {
+			WPEL_Util::notice( __( 'Attendance sign-up cancelled.', 'wp-event-list' ) );
+		}
+		$back = WPEL_Attendees::filters_from( self::posted() );
+		$args = array_filter(
+			array(
+				'event_id' => $back['event_id'],
+				'status'   => $back['status'],
+				's'        => $back['search'],
+			)
+		);
+		self::go( 'wpel-attendees', $args );
+	}
+
+	public static function handle_export_attendees() {
+		WPEL_Attendees::export_csv( WPEL_Attendees::filters_from( self::posted() ) );
 	}
 
 	public static function handle_save_settings() {
@@ -343,7 +370,14 @@ class WPEL_Admin {
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
 		} else {
-			WPEL_Util::notice( __( 'The Event List page is in place. Its content was not changed if it already existed.', 'wp-event-list' ) );
+			$raw    = self::posted();
+			$choice = isset( $raw['page_template'] ) && is_string( $raw['page_template'] ) ? wp_unslash( $raw['page_template'] ) : null;
+			$tpl    = null === $choice ? true : WPEL_Pages::apply_template( (int) $result, $choice );
+			if ( is_wp_error( $tpl ) ) {
+				self::notice_error( $tpl );
+			} else {
+				WPEL_Util::notice( __( 'The Event List page is in place and its layout is set. Its content was not changed if it already existed.', 'wp-event-list' ) );
+			}
 		}
 		wp_safe_redirect( self::url( 'wpel-settings' ) . '#wpel-page' );
 		exit;

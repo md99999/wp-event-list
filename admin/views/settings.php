@@ -74,9 +74,32 @@ $wpel_events = WPEL_Data::events();
 		<?php endforeach; ?>
 	</tbody>
 </table>
+<?php
+$wpel_templates = WPEL_Pages::templates();
+$wpel_wide      = WPEL_Pages::full_width_template();
+$wpel_cur_tpl   = $wpel_pid ? WPEL_Pages::current_template( $wpel_pid ) : ( '' !== $wpel_wide ? $wpel_wide : 'default' );
+?>
 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 	<?php WPEL_Admin::form_fields( 'wpel_setup_page' ); ?>
-	<?php submit_button( $wpel_pid ? __( 'Check / repair the Event List page', 'wp-event-list' ) : __( 'Create the Event List page', 'wp-event-list' ), 'secondary' ); ?>
+	<p>
+		<label for="wpel-page-template"><strong><?php esc_html_e( 'Page layout', 'wp-event-list' ); ?></strong></label>
+		<select id="wpel-page-template" name="wpel[page_template]">
+			<option value="default" <?php selected( $wpel_cur_tpl, 'default' ); ?>><?php esc_html_e( 'Theme default', 'wp-event-list' ); ?></option>
+			<?php foreach ( $wpel_templates as $wpel_file => $wpel_name ) : ?>
+				<option value="<?php echo esc_attr( $wpel_file ); ?>" <?php selected( $wpel_cur_tpl, $wpel_file ); ?>><?php echo esc_html( $wpel_name . ( $wpel_file === $wpel_wide ? ' ' . __( '(full width, recommended)', 'wp-event-list' ) : '' ) ); ?></option>
+			<?php endforeach; ?>
+		</select>
+	</p>
+	<p class="description">
+		<?php
+		if ( '' !== $wpel_wide ) {
+			esc_html_e( 'Your theme has a full-width page layout, marked "recommended". The plugin uses it for the Event List page unless you choose another one.', 'wp-event-list' );
+		} else {
+			esc_html_e( 'Your theme does not offer a full-width or no-sidebar page layout here. Some themes set this in Appearance > Customize (look for Layout or Sidebar settings for pages) or in the page editor\'s settings panel; page builders such as Colibri have their own full-width option.', 'wp-event-list' );
+		}
+		?>
+	</p>
+	<?php submit_button( $wpel_pid ? __( 'Save layout and check / repair the Event List page', 'wp-event-list' ) : __( 'Create the Event List page', 'wp-event-list' ), 'secondary' ); ?>
 </form>
 
 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">

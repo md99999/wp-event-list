@@ -4,8 +4,8 @@
 
 | Version | Security fixes |
 | --- | :-: |
-| 1.2.x (latest release) | ✓ |
-| 1.1.x and older | ✗ (please update) |
+| 1.3.x (latest release) | ✓ |
+| 1.2.x and older | ✗ (please update) |
 | Anything older, or an unreleased branch | ✗ |
 
 Only the latest release receives security fixes. Please update before reporting, in case the problem is already fixed.
@@ -52,6 +52,8 @@ Out of scope: problems that need an administrator account (administrators can al
 This list says what to check. It is not a claim that the code is flawless. Details are in the *Security* section of [README.md](README.md#security).
 
 - **Quantities**: the reserve quantity must be 1 to 7 ASCII digits. Negatives, signs, decimals, exponents, hex, trailing text, arrays, non-ASCII digits and overflow-sized values are refused, never coerced. The allowed range is 1 to the smallest of 1,000,000, the maximum per reservation, and what is still needed.
+- **Sign up to Attend**: the number of people is parsed like a reserve quantity and bounded by the campaign's limit (at most 1,000). The form has its own campaign-bound nonce, honeypot, a time stamp bound to the campaign and the form kind, a CAPTCHA filter and rate limit, and is written by one `INSERT ... SELECT` that re-checks the campaign's status, switch, window and limit in the same statement.
+- **Check-in sheet and attendee report**: `wpel_reports`, ownership rules, strict ids; the printed sheet carries no email addresses.
 - **Race conditions**: reserving is one conditional, atomic `UPDATE` inside a transaction with the reservation insert, on InnoDB. Cancelling and lowering the quantity needed are conditional as well.
 - **Sign-up window**: the open and close times are checked in PHP and again inside the atomic `UPDATE`, so a form loaded earlier cannot be submitted before sign-ups open or after they close.
 - **SQL injection**: every query is prepared, and table names come from a fixed whitelist.
@@ -64,7 +66,7 @@ This list says what to check. It is not a claim that the code is flawless. Detai
 - **Archive, delete, duplicate and reorder**: each needs POST, a nonce bound to the action and campaign, the capability and (with *own campaigns only*) ownership. Permanent delete is for Administrators only, needs an archived campaign, a tick and the typed word `DELETE`, and runs in one transaction. A reorder must list exactly that campaign's items once each, or nothing changes.
 - **Public campaign links**: `?wpel_campaign=` must be digits naming a listed campaign, is never echoed, and anything else gets a friendly message.
 - **Personal data**: the confirmation page is reached by a random one-time token, and no personal data is put in a URL. Form pages send `no-cache` and `Referrer-Policy: no-referrer`. The audit log stores no IP addresses. WordPress privacy export and erase are supported.
-- **CSV export**: it requires POST, a nonce and the `wpel_reports` capability, and cells are neutralised against spreadsheet formula injection.
+- **CSV export** (reservations and attendees): it requires POST, a nonce and the `wpel_reports` capability, and cells are neutralised against spreadsheet formula injection.
 - **Bots**: the form has a honeypot, a signed minimum-fill-time stamp, and a per-visitor hourly rate limit keyed by a hash of the IP address or user. There are hooks for a CAPTCHA plugin.
 - **Direct access**: every PHP file exits unless WordPress loaded it. Every folder has an `index.php` and deny rules in `.htaccess`. README.md gives the equivalent rules for nginx.
 - **Installation health check**: it warns about a branch-named folder, a second copy, a `.git` folder, unexpected files and files served directly.

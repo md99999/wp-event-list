@@ -130,24 +130,35 @@ class WPEL_Input {
 	const MIN_FILL_SECONDS = 3;
 	const MAX_FILL_SECONDS = 86400;
 
+	/** Form kinds a time stamp can be bound to: '' (reserve an item) or 'attend' (Sign up to Attend). */
+	const TOKEN_SCOPES = array( '', 'attend' );
+
 	/**
 	 * Signed "form shown at" stamp: "<unix time>.<keyed hash>". The hash uses the
-	 * site's secret salt (wp_hash), so a bot cannot forge an older time.
+	 * site's secret salt (wp_hash), so a bot cannot forge an older time. It is
+	 * bound to the record id and the form kind, so a stamp from an item's form
+	 * is refused on a campaign's attend form with the same id, and the other
+	 * way round. Item stamps hash exactly as before 1.3.
 	 */
-	public static function time_token( $time, $item_id ) {
-		$time = (int) $time;
-		return $time . '.' . substr( wp_hash( 'wpel_ts|' . $time . '|' . (int) $item_id ), 0, 20 );
+	public static function time_token( $time, $id, $scope = '' ) {
+		$time  = (int) $time;
+		$scope = in_array( $scope, self::TOKEN_SCOPES, true ) ? $scope : 'invalid';
+		$data  = '' === $scope ? 'wpel_ts|' . $time . '|' . (int) $id : 'wpel_ts_' . $scope . '|' . $time . '|' . (int) $id;
+		return $time . '.' . substr( wp_hash( $data ), 0, 20 );
 	}
 
 	/**
-	 * Was this form shown by this site, for this item, at least MIN_FILL_SECONDS
-	 * and at most MAX_FILL_SECONDS ago?
+	 * Was this form shown by this site, for this record and form kind, at least
+	 * MIN_FILL_SECONDS and at most MAX_FILL_SECONDS ago?
 	 */
-	public static function time_token_ok( $raw, $item_id, $now ) {
+	public static function time_token_ok( $raw, $id, $now, $scope = '' ) {
+		if ( ! in_array( $scope, self::TOKEN_SCOPES, true ) ) {
+			return false;
+		}
 		if ( ! is_string( $raw ) || strlen( $raw ) > 40 || 1 !== preg_match( '/\A([0-9]{9,11})\.[0-9a-f]{20}\z/', $raw, $m ) ) {
 			return false;
 		}
-		if ( ! hash_equals( self::time_token( (int) $m[1], $item_id ), $raw ) ) {
+		if ( ! hash_equals( self::time_token( (int) $m[1], $id, $scope ), $raw ) ) {
 			return false;
 		}
 		$age = (int) $now - (int) $m[1];

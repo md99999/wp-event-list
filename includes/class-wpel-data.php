@@ -58,10 +58,11 @@ class WPEL_Data {
 		global $wpdb;
 		$e     = WPEL_DB::table( 'events' );
 		$i     = WPEL_DB::table( 'items' );
+		$a     = WPEL_DB::table( 'attendees' );
 		$scope = WPEL_Access::scope();
 		// null: every campaign (report filter); false: not archived (main list); true: archived only.
 		$where = null === $archived ? '' : ( $archived ? " AND e.status = 'archived'" : " AND e.status <> 'archived'" ); // Fixed fragments only.
-		$sql   = "SELECT e.*, COUNT(i.id) AS item_count, COALESCE(SUM(i.qty_needed),0) AS total_needed, COALESCE(SUM(i.qty_reserved),0) AS total_reserved FROM $e e LEFT JOIN $i i ON i.event_id = e.id WHERE ( %d = 0 OR e.owner_id = %d )$where GROUP BY e.id ORDER BY e.event_start DESC LIMIT 500";
+		$sql   = "SELECT e.*, COUNT(i.id) AS item_count, COALESCE(SUM(i.qty_needed),0) AS total_needed, COALESCE(SUM(i.qty_reserved),0) AS total_reserved, ( SELECT COALESCE(SUM(a.party_size),0) FROM $a a WHERE a.event_id = e.id AND a.status = 'active' ) AS attending FROM $e e LEFT JOIN $i i ON i.event_id = e.id WHERE ( %d = 0 OR e.owner_id = %d )$where GROUP BY e.id ORDER BY e.event_start DESC LIMIT 500";
 		return $wpdb->get_results( $wpdb->prepare( $sql, $scope, $scope ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed SQL fragments with placeholders.
 	}
 
@@ -227,6 +228,19 @@ class WPEL_Data {
 				$errors->add( 'wpel_max', __( 'Maximum per reservation must be a whole number from 1 to 1,000,000, or blank for the site default.', 'wp-event-list' ) );
 			}
 		}
+		// Sign up to Attend: on only for exactly "1"; the party limit is always stored valid.
+		$rsvp_on   = '1' === self::raw( $raw, 'rsvp_enabled' ) ? 1 : 0;
+		$rsvp_raw  = self::raw( $raw, 'rsvp_max' );
+		$rsvp_max  = WPEL_Attendees::PARTY_DEFAULT;
+		if ( is_string( $rsvp_raw ) && '' !== trim( $rsvp_raw ) ) {
+			$rsvp_max = WPEL_Attendees::admin_party_max( $rsvp_raw );
+			if ( null === $rsvp_max ) {
+				/* translators: %s: largest party size allowed */
+				$errors->add( 'wpel_rsvp_max', sprintf( __( 'Most people per sign-up must be a whole number from 1 to %s.', 'wp-event-list' ), number_format_i18n( WPEL_Attendees::PARTY_CAP ) ) );
+			}
+		} elseif ( ! is_string( $rsvp_raw ) ) {
+			$errors->add( 'wpel_rsvp_max', __( 'Most people per sign-up is not valid.', 'wp-event-list' ) );
+		}
 		if ( $errors->has_errors() ) {
 			return $errors;
 		}
@@ -244,8 +258,10 @@ class WPEL_Data {
 			'status'              => WPEL_Util::enum( self::raw( $raw, 'status' ), self::STATUSES, 'open' ),
 			'updated_at'          => WPEL_Util::now(),
 			'updated_by'          => get_current_user_id(),
+			'rsvp_enabled'        => $rsvp_on,
+			'rsvp_max'            => (int) $rsvp_max,
 		);
-		$fmt = array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%d' );
+		$fmt = array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%d', '%d', '%d' );
 		if ( $owner ) {
 			$data['owner_id'] = $owner;
 			$fmt[]            = '%d';
@@ -284,7 +300,7 @@ class WPEL_Data {
 		return (int) $id;
 	}
 
-	/** Delete a campaign and its items. Refused once anyone has reserved for it, so the report keeps its history. */
+	/** Delete a campaign and its items. Refused once anyone has reserved or signed up to attend, so the reports keep their history. */
 	public static function delete_event( $id ) {
 		global $wpdb;
 		$ev = self::own_event( $id );
@@ -292,8 +308,8 @@ class WPEL_Data {
 			return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
 		}
 		$r = WPEL_DB::table( 'reservations' );
-		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $r WHERE event_id = %d", (int) $id ) ) > 0 ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			return new WP_Error( 'wpel_in_use', __( 'People have reserved items for this campaign, so it cannot be deleted here. Archive it instead: it leaves the list and the reservations stay in the report. An Administrator can then delete it permanently, with its reservations, from the Archived campaigns.', 'wp-event-list' ) );
+		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $r WHERE event_id = %d", (int) $id ) ) > 0 || WPEL_Attendees::count_for( (int) $id ) > 0 ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			return new WP_Error( 'wpel_in_use', __( 'People have reserved items or signed up to attend this campaign, so it cannot be deleted here. Archive it instead: it leaves the list and the sign-ups stay in the reports. An Administrator can then delete it permanently, with its sign-ups, from the Archived campaigns.', 'wp-event-list' ) );
 		}
 		$wpdb->query( 'START TRANSACTION' );
 		$a = $wpdb->delete( WPEL_DB::table( 'items' ), array( 'event_id' => (int) $id ), array( '%d' ) );
@@ -342,11 +358,11 @@ class WPEL_Data {
 	}
 
 	/**
-	 * Delete an archived campaign for good, with its items and every
-	 * reservation (names, emails, phones). Administrators only; the caller
+	 * Delete an archived campaign for good, with its items, every reservation
+	 * and every attendance sign-up (names, emails, phones). Administrators only; the caller
 	 * also checks the nonce. Needs the warning tick and the typed word.
 	 *
-	 * @return array|WP_Error Counts deleted: items, reservations.
+	 * @return array|WP_Error Counts deleted: items, reservations, attendees.
 	 */
 	public static function purge_event( $id, $ack, $phrase ) {
 		global $wpdb;
@@ -368,18 +384,20 @@ class WPEL_Data {
 		$id = (int) $ev->id;
 		$wpdb->query( 'START TRANSACTION' );
 		$res   = $wpdb->delete( $r, array( 'event_id' => $id ), array( '%d' ) );
+		$att   = $wpdb->delete( WPEL_DB::table( 'attendees' ), array( 'event_id' => $id ), array( '%d' ) );
 		$items = $wpdb->delete( WPEL_DB::table( 'items' ), array( 'event_id' => $id ), array( '%d' ) );
 		$evs   = $wpdb->delete( WPEL_DB::table( 'events' ), array( 'id' => $id ), array( '%d' ) );
-		if ( false === $res || false === $items || 1 !== (int) $evs ) {
+		if ( false === $res || false === $att || false === $items || 1 !== (int) $evs ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new WP_Error( 'wpel_db', __( 'The campaign could not be deleted. Nothing was changed.', 'wp-event-list' ) );
 		}
 		$wpdb->query( 'COMMIT' );
 		// The log keeps the title and counts only, never anyone's details.
-		WPEL_Audit::log( 'event_purge', 'event', $id, $ev->title . ' (' . (int) $items . ' items, ' . (int) $res . ' reservations)' );
+		WPEL_Audit::log( 'event_purge', 'event', $id, $ev->title . ' (' . (int) $items . ' items, ' . (int) $res . ' reservations, ' . (int) $att . ' attendance sign-ups)' );
 		return array(
 			'items'        => (int) $items,
 			'reservations' => (int) $res,
+			'attendees'    => (int) $att,
 		);
 	}
 
@@ -392,7 +410,8 @@ class WPEL_Data {
 
 	/**
 	 * Copy a campaign and its items as a new, Closed campaign, ready for a new
-	 * date: every reserved count starts at 0, no reservations are copied, and
+	 * date: every reserved count starts at 0, no reservations or attendance
+	 * sign-ups are copied (the Sign up to Attend settings are), and
 	 * the sign-up open and close times are cleared. The copy belongs to the
 	 * current user. Owner rules apply to the original.
 	 *
@@ -426,8 +445,10 @@ class WPEL_Data {
 				'created_by'          => $user,
 				'updated_by'          => $user,
 				'owner_id'            => $user,
+				'rsvp_enabled'        => WPEL_Attendees::enabled( $ev ) ? 1 : 0,
+				'rsvp_max'            => WPEL_Attendees::party_max( $ev ),
 			),
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%d', '%d' )
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%d', '%d', '%d', '%d' )
 		);
 		$new = $ok ? (int) $wpdb->insert_id : 0;
 		if ( ! $new ) {

@@ -93,7 +93,7 @@ foreach ( $files as $rel ) {
 		foreach ( $m[0] as $sql ) {
 			preg_match_all( '/\$(\w+)/', $sql, $vars );
 			foreach ( $vars[1] as $v ) {
-				wpel_check( in_array( $v, array( 't', 'r', 'i', 'e', 'c', 'items', 'events', 'campaigns', 'res', 'where', 'col' ), true ), "$rel SQL interpolates only table names / prepared fragments (\$$v)" );
+				wpel_check( in_array( $v, array( 't', 'r', 'i', 'e', 'c', 'a', 'items', 'events', 'campaigns', 'res', 'where', 'col' ), true ), "$rel SQL interpolates only table names / prepared fragments (\$$v)" );
 			}
 		}
 	}
