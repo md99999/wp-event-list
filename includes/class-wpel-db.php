@@ -39,8 +39,8 @@ class WPEL_DB {
 	 * manage_options. Grant or revoke with any role editor plugin.
 	 */
 	const ROLE_CAPS = array(
-		'administrator' => array( 'wpel_manage', 'wpel_reports' ),
-		'editor'        => array( 'wpel_manage', 'wpel_reports' ),
+		'administrator' => array( 'wpel_manage', 'wpel_reports', 'wpel_manage_all' ),
+		'editor'        => array( 'wpel_manage', 'wpel_reports', 'wpel_manage_all' ),
 		'author'        => array( 'wpel_manage', 'wpel_reports' ),
 		'contributor'   => array( 'wpel_manage', 'wpel_reports' ),
 	);
@@ -56,6 +56,7 @@ class WPEL_DB {
 	public static function activate() {
 		self::install();
 		self::install_caps();
+		self::install_caps_v2();
 		WPEL_Pages::setup(); // Creates the public "Event List" page if it is missing.
 	}
 
@@ -63,6 +64,7 @@ class WPEL_DB {
 		if ( get_option( 'wpel_db_version' ) !== WPEL_DB_VERSION ) {
 			self::install();
 			self::install_caps();
+			self::install_caps_v2();
 			// Sites upgraded without re-activating get the Event List page too (after post types exist).
 			add_action( 'init', array( 'WPEL_Pages', 'setup' ), 20 );
 		}
@@ -89,13 +91,29 @@ class WPEL_DB {
 		update_option( 'wpel_caps_installed', 1, false );
 	}
 
+	/**
+	 * 1.1: give Editors wpel_manage_all once (Administrators get it from
+	 * ensure_caps()), on new installs and upgrades alike. Later role-editor
+	 * changes are not overwritten.
+	 */
+	public static function install_caps_v2() {
+		if ( get_option( 'wpel_caps_v2' ) ) {
+			return;
+		}
+		$role = get_role( 'editor' );
+		if ( $role && $role->has_cap( self::CAP ) ) {
+			$role->add_cap( WPEL_Access::CAP_ALL );
+		}
+		update_option( 'wpel_caps_v2', 1, false );
+	}
+
 	/** Administrators always hold every plugin capability, including after updates. */
 	public static function ensure_caps() {
 		$role = get_role( 'administrator' );
 		if ( ! $role ) {
 			return;
 		}
-		foreach ( array( self::CAP, self::CAP_REPORTS ) as $cap ) {
+		foreach ( array( self::CAP, self::CAP_REPORTS, WPEL_Access::CAP_ALL ) as $cap ) {
 			if ( ! $role->has_cap( $cap ) ) {
 				$role->add_cap( $cap );
 			}
@@ -105,13 +123,14 @@ class WPEL_DB {
 	/** Remove the capabilities from every role (uninstall). */
 	public static function remove_caps() {
 		foreach ( wp_roles()->role_objects as $role ) {
-			foreach ( array( self::CAP, self::CAP_REPORTS ) as $cap ) {
+			foreach ( array( self::CAP, self::CAP_REPORTS, WPEL_Access::CAP_ALL ) as $cap ) {
 				if ( $role->has_cap( $cap ) ) {
 					$role->remove_cap( $cap );
 				}
 			}
 		}
 		delete_option( 'wpel_caps_installed' );
+		delete_option( 'wpel_caps_v2' );
 	}
 
 	public static function install() {
@@ -141,9 +160,11 @@ class WPEL_DB {
   updated_at datetime NOT NULL,
   created_by bigint(20) unsigned NOT NULL DEFAULT 0,
   updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  owner_id bigint(20) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY  (id),
   KEY status (status),
-  KEY event_start (event_start)
+  KEY event_start (event_start),
+  KEY owner_id (owner_id)
 ) $charset;";
 
 		$sql[] = "CREATE TABLE $items (
@@ -202,6 +223,8 @@ class WPEL_DB {
 		}
 
 		WPEL_Settings::ensure_defaults();
+		// 1.1: campaigns made before owners existed belong to whoever created them.
+		$wpdb->query( "UPDATE $events SET owner_id = created_by WHERE owner_id = 0 AND created_by > 0" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- fixed SQL, no input.
 		if ( ! self::merge_legacy_campaigns() ) {
 			// Leave the version alone so the upgrade runs again; Installation health shows the warning.
 			return;

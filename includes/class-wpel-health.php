@@ -56,14 +56,14 @@ class WPEL_Health {
 		'admin/views/partials/', 'admin/views/partials/.htaccess', 'admin/views/partials/health.php',
 		'admin/views/partials/index.php', 'admin/views/reservations.php', 'admin/views/settings.php',
 		'assets/', 'assets/.htaccess', 'assets/admin.css', 'assets/index.php', 'assets/public.css',
-		'includes/', 'includes/.htaccess', 'includes/class-wpel-audit.php',
+		'includes/', 'includes/.htaccess', 'includes/class-wpel-access.php', 'includes/class-wpel-audit.php',
 		'includes/class-wpel-data.php', 'includes/class-wpel-db.php', 'includes/class-wpel-health.php',
 		'includes/class-wpel-input.php', 'includes/class-wpel-pages.php', 'includes/class-wpel-privacy.php',
 		'includes/class-wpel-qty.php', 'includes/class-wpel-reservations.php',
 		'includes/class-wpel-settings.php', 'includes/class-wpel-util.php', 'includes/index.php',
 		'index.php', 'public/', 'public/.htaccess', 'public/class-wpel-public.php', 'public/index.php',
 		'public/views/', 'public/views/.htaccess', 'public/views/confirm.php',
-		'public/views/index.php', 'public/views/list.php', 'public/views/reserve.php', 'readme.txt', 'uninstall.php',
+		'public/views/index.php', 'public/views/list.php', 'public/views/reserve.php', 'public/views/summary.php', 'readme.txt', 'uninstall.php',
 		'wp-event-list.php',
 	);
 

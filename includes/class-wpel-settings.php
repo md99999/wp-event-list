@@ -27,6 +27,7 @@ class WPEL_Settings {
 			'rate_limit'          => 10, // Reservations per visitor per hour; 0 turns the limit off.
 			'empty_message'       => __( 'All items have been accounted for at this time. Thank you!', 'wp-event-list' ),
 			'none_message'        => __( 'There are no active events at this time.', 'wp-event-list' ),
+			'restrict_own'        => 0,  // Authors and Contributors see only the campaigns they own.
 			'uninstall_delete'    => 0,
 		);
 	}
@@ -70,6 +71,7 @@ class WPEL_Settings {
 		$out['require_login'] = empty( $raw['require_login'] ) ? 0 : 1;
 		$out['require_email'] = empty( $raw['require_email'] ) ? 0 : 1;
 		$out['require_phone'] = empty( $raw['require_phone'] ) ? 0 : 1;
+		$out['restrict_own']  = empty( $raw['restrict_own'] ) ? 0 : 1;
 
 		$max = WPEL_Qty::admin_amount( isset( $raw['max_per_reservation'] ) ? $raw['max_per_reservation'] : null );
 		if ( null === $max ) {

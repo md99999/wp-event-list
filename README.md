@@ -18,9 +18,11 @@ The plugin stores the names, email addresses and phone numbers people enter. You
 - **Sign-up window**: before *Sign-ups open* the campaign is listed with "Sign-ups open <date>" instead of its items, and from *Sign-ups close* (or, when that is blank, from the event date and time) it shows "Sign-ups for this campaign are closed" instead of its items. A fully reserved campaign shows the all-reserved message. A campaign leaves the list once both its event date and time and its sign-ups close time have passed; with nothing listed the page says *"There are no active events at this time."* (editable in Settings). The server refuses a reservation outside the window, both before writing and inside the atomic database update, so a form loaded earlier cannot slip through.
 - **Event List page**: activation creates a page titled *Event List* holding `[event_list]`. *Event List > Settings* shows it with View and Edit links, and a button re-creates it if it was deleted. An existing page's content is never changed.
 - **Items** have a name, description, optional https thumbnail image URL, quantity needed (1 to 1,000,000) and display order.
-- **Public list** (shortcode `[event_list]`): a numbered table per campaign, under its date, time, place, description and Event Details link, with **#, Item, Description, Image, Qty needed** (still needed of total) and a **Reserve** button. A fully reserved item shows a disabled **All Reserved** button. When every item of a campaign is reserved, its table is replaced by the all-reserved message (default *"All items have been accounted for at this time. Thank you!"*); when no campaign is listed, the page shows the no-active-events message (default *"There are no active events at this time."*). Both are set in Settings.
+- **Event summary** (shortcode `[event_list]`, new in 1.1): when more than one campaign is active, the page first lists them as cards with a thumbnail, name, date and time, place, how many items are still needed, and a **View items** button. The button opens that campaign's items on the same page (`?wpel_campaign=ID`), with an *All events* link back. With only one active campaign, its items show straight away. An unknown, malformed, closed or finished campaign id gets a friendly *"That event is not available"* message above the summary, never an error.
+- **Campaign owners** (new in 1.1): each campaign belongs to the user who created it, shown in an *Owner* column. Administrators and Editors can give it to someone else. With the optional setting *Restrict Authors and Contributors to their own campaigns* (off by default), Authors and Contributors see and change only the campaigns they own, with their items, reservations and CSV export. Useful when different groups run different campaigns.
+- **Public list** (a campaign's items): a numbered table, under its date, time, place, description and Event Details link, with **#, Item, Description, Image, Qty needed** (still needed of total) and a **Reserve** button. A fully reserved item shows a disabled **All Reserved** button. When every item of a campaign is reserved, its table is replaced by the all-reserved message (default *"All items have been accounted for at this time. Thank you!"*); when no campaign is listed, the page shows the no-active-events message (default *"There are no active events at this time."*). Both are set in Settings.
 - **Reserve form**: the item, a quantity (1 up to what is left, and never more than the maximum per reservation), **Name**, **Email** and **Phone**, a **consent** box and **Submit**. After submitting, a **confirmation** page shows the campaign, item, quantity and a confirmation code.
-- **Settings** (*Event List > Settings*, administrators only): require login (Subscriber or higher) to reserve, or not; require email and/or phone; the site-wide maximum per reservation (1 to 1,000,000); reservations per visitor per hour; the all-reserved and no-active-events messages; delete data on uninstall. Also the Event List page and every campaign's shortcode. Includes the disclaimer, an **Installation health** check and recent activity.
+- **Settings** (*Event List > Settings*, administrators only): require login (Subscriber or higher) to reserve, or not; require email and/or phone; own campaigns only for Authors and Contributors; the site-wide maximum per reservation (1 to 1,000,000); reservations per visitor per hour; the all-reserved and no-active-events messages; delete data on uninstall. Also the Event List page and every campaign's shortcode. Includes the disclaimer, an **Installation health** check and recent activity.
 - **Reservations Report**: filter by campaign, status or a search, see totals, **cancel** a reservation (its quantity becomes available again) and **download CSV**.
 - **Privacy tools**: reservations appear in *Tools > Export Personal Data* and *Erase Personal Data* (looked up by email), and a suggested paragraph is added to the privacy policy guide.
 
@@ -48,7 +50,7 @@ There is no build step; the zip just has to hold one folder named `wp-event-list
 
 ```bash
 # With git (packs the last commit; .gitattributes leaves out tools/ and dot-files)
-git archive --format=zip --prefix=wp-event-list/ -o ../wp-event-list-1.0.0.zip HEAD
+git archive --format=zip --prefix=wp-event-list/ -o ../wp-event-list-1.1.0.zip HEAD
 
 # With PHP only (packs the working tree; refuses to build if files and the health-check manifest disagree)
 php tools/build-zip.php
@@ -60,24 +62,26 @@ When you add a file to the plugin, add it to `WPEL_Health::MANIFEST` in `include
 
 | Shortcode | Shows |
 | --- | --- |
-| `[event_list]` | Every campaign with status Open, soonest first, until both its event date and time and its sign-ups close time have passed |
+| `[event_list]` | A summary of every campaign with status Open, soonest first, until both its event date and time and its sign-ups close time have passed. **View items** opens one campaign (`?wpel_campaign=ID`). With only one such campaign, its items are shown directly |
 | `[event_list campaign="3"]` | Only campaign 3 (`event="3"` also works) |
 
 IDs and ready-made shortcodes are shown on the *Campaigns & Items* screen and in *Settings*. Non-numeric attribute values are ignored.
 
-Pages that show the form or a confirmation send `Cache-Control: no-cache` and `Referrer-Policy: no-referrer`. If you use a page cache, exclude the event list page (or at least URLs with `wpel_item` or `wpel_done`), because the form carries a nonce and a time stamp.
+Pages that show the form or a confirmation send `Cache-Control: no-cache` and `Referrer-Policy: no-referrer`. If you use a page cache, exclude the event list page (or at least URLs with `wpel_item` or `wpel_done`; `wpel_campaign` pages are safe to cache), because the form carries a nonce and a time stamp.
 
 ## Roles and permissions
 
-| Role | Maintain campaigns and items (`wpel_manage`) | Reservations Report, cancel, CSV (`wpel_reports`) | Settings |
-| --- | :-: | :-: | :-: |
-| Administrator | ✓ | ✓ | ✓ |
-| Editor | ✓ | ✓ | |
-| Author | ✓ | ✓ | |
-| Contributor | ✓ | ✓ | |
-| Subscriber | | | |
+| Role | Maintain campaigns and items (`wpel_manage`) | Reservations Report, cancel, CSV (`wpel_reports`) | Every campaign, change owners (`wpel_manage_all`) | Settings |
+| --- | :-: | :-: | :-: | :-: |
+| Administrator | ✓ | ✓ | ✓ | ✓ |
+| Editor | ✓ | ✓ | ✓ | |
+| Author | ✓ | ✓ | own only, when restricted | |
+| Contributor | ✓ | ✓ | own only, when restricted | |
+| Subscriber | | | | |
 
-The report holds visitors' names, emails and phone numbers; to limit it to fewer roles, remove `wpel_reports` from them with a role editor plugin. Settings need `manage_options`. The defaults are granted once, on first activation; change them afterwards with any role editor plugin. Administrators always keep both capabilities.
+The report holds visitors' names, emails and phone numbers; to limit it to fewer roles, remove `wpel_reports` from them with a role editor plugin. Settings need `manage_options`. The defaults are granted once, on first activation (and `wpel_manage_all` for Editors once, on the 1.1 upgrade); change them afterwards with any role editor plugin. Administrators always keep every capability.
+
+**Own campaigns only.** Each campaign has an owner: whoever created it, or whoever an Administrator or Editor picks. With *Restrict Authors and Contributors to their own campaigns* on in Settings, a user without `wpel_manage_all` gets only their own campaigns in the list, the campaign and item screens, the report's rows and campaign filter, and the CSV. The rule is enforced in the data layer on every read for those screens and every save, delete, cancel and export, so changing an id in a form or URL does not get around it: another owner's campaign reads as missing. Authors and Contributors cannot change an owner; an `owner_id` they post is ignored, and a new campaign is always theirs. Changing an owner and turning the setting on or off are written to the audit log. Campaigns created before 1.1 belong to their creator.
 
 ## Bot protection and CAPTCHA
 
@@ -115,7 +119,8 @@ Email **sysop@maddogproductions.online**, or use *Security > Report a vulnerabil
 - **SQL injection**: every query uses `$wpdb->prepare()` or `insert()/update()` with formats; table names come from a fixed whitelist; `LIKE` values go through `esc_like()`.
 - **XSS**: everything is escaped at output (`esc_html`, `esc_attr`, `esc_url`, `esc_textarea`). Names, emails and phones containing `<` or `>` are refused. Admin notices are stored server-side per user, never reflected from the URL. The confirmation page is reached by a random 32-character token, shows no email or phone, and never puts personal data in a URL.
 - **Input length and appending**: each public field has a hard limit (name 100, email 100, phone 30 characters). Over-long input is refused, not silently cut; raw values are size-checked before any regular expression runs; malformed UTF-8 and control characters are refused or removed. Emails must be valid; phones must have 7 to 15 digits with ordinary separators and an optional extension. Admin text is sanitised and capped at its column size.
-- **CSRF and access control**: every form carries a nonce bound to its action (and to the record id for edits, deletes and cancels, and to the item for reservations). Admin actions go through one dispatcher that checks POST, the nonce and the capability before any input is read. Every admin page checks its capability; views are included from a fixed list, so no request value reaches a file path (no path traversal).
+- **CSRF and access control**: every form carries a nonce bound to its action (and to the record id for edits, deletes and cancels, and to the item for reservations). Admin actions go through one dispatcher that checks POST, the nonce and the capability before any input is read. With *own campaigns only* on, the data layer also checks the campaign's owner on every save, delete, cancel, report and export (see *Roles and permissions*); ids are validated strictly (digits only) before any lookup.
+- **Public campaign links**: `?wpel_campaign=` must be 1 to 18 ASCII digits naming a campaign that is currently listed; anything else (text, signs, `3abc`, a closed or finished campaign) shows a friendly message and the summary. The value is never echoed back. Every admin page checks its capability; views are included from a fixed list, so no request value reaches a file path (no path traversal).
 - **Image and Event Details URLs**: optional, https only, with a host, no credentials, no spaces, quotes, angle brackets, backslashes, backticks or control characters, at most 2,048 characters, and refused (not repaired) if `esc_url_raw()` would change them, so `javascript:`, `data:`, `http:` and protocol-relative links never get stored. Printed through `esc_url( ..., array( 'https' ) )`; links open in a new tab with `rel="noopener noreferrer"`, and images use `referrerpolicy="no-referrer"`. The server never fetches them.
 - **Dates and times**: the event and sign-up times must come exactly as a date picker sends them (`YYYY-MM-DDTHH:MM`); impossible dates such as 30 February, extra text, time zones and line breaks are refused. *Sign-ups open* must be before *Sign-ups close*. Times are compared in the site time zone (`current_time()`).
 - **CSV export** is a POST behind a nonce and `wpel_reports`, and neutralises spreadsheet formula injection (a cell starting with `=`, `+`, `-`, `@`, tab or line break, even after spaces, gets a leading `'`).
@@ -142,6 +147,7 @@ Plain PHP, no WordPress or database needed. From the plugin folder:
 php tools/tests/qty-test.php        # quantity bounds and tampered quantities
 php tools/tests/reserve-test.php    # reserve/cancel end to end, races, tampered submissions, sign-up window
 php tools/tests/input-test.php      # names, emails, phones, XSS, lengths, image and Event Details URLs, CSV
+php tools/tests/access-test.php     # campaign owners, own-campaigns-only, tampered ids
 php tools/tests/structure-test.php  # guards, .htaccess, manifest, escaping, SQL, superglobals
 ```
 

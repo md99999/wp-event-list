@@ -156,8 +156,8 @@ class WPEL_Reservations {
 		$i = WPEL_DB::table( 'items' );
 
 		$wpdb->query( 'START TRANSACTION' );
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, item_id, qty, status FROM $r WHERE id = %d FOR UPDATE", (int) $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		if ( ! $row || 'active' !== $row->status ) {
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, item_id, event_id, qty, status FROM $r WHERE id = %d FOR UPDATE", (int) $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! $row || 'active' !== $row->status || ! WPEL_Data::own_event( (int) $row->event_id ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new WP_Error( 'wpel_state', __( 'That reservation is not active.', 'wp-event-list' ) );
 		}
@@ -185,6 +185,12 @@ class WPEL_Reservations {
 		$e     = WPEL_DB::table( 'events' );
 		$where = array( '1=1' );
 		$args  = array();
+		$scope = WPEL_Access::scope();
+		if ( 0 !== $scope ) {
+			// Restricted users see only reservations for campaigns they own.
+			$where[] = 'e.owner_id = %d';
+			$args[]  = $scope;
+		}
 		if ( ! empty( $f['event_id'] ) ) {
 			$where[] = 'r.event_id = %d';
 			$args[]  = (int) $f['event_id'];

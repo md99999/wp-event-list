@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -16,12 +16,14 @@ WP Event List lets a church, school or club post what an event needs and lets pe
 
 * **Campaigns.** Each campaign is the event itself, such as "Angel Tree" or "Covered Dish Supper". It has a name, a date and time, and a place. It can also have a description, a brochure image, an "Event Details" link to a page or PDF, and times when sign-ups open and close. Several campaigns can run at once.
 * **Items.** Add what is needed and how many, from 1 to 1,000,000, with an optional thumbnail image.
-* **Public list.** The list is a numbered table showing #, Item, Description, Image and Qty needed. Each item has a Reserve button, which becomes a disabled "All Reserved" once the item is taken.
+* **Event summary.** With several campaigns running, the Event List page lists them first, each with a thumbnail, date, place, how much is still needed and a View items button. With just one, its items show straight away.
+* **Campaign owners.** Each campaign belongs to whoever created it; Administrators and Editors can reassign it. An optional setting restricts Authors and Contributors to their own campaigns, for when different groups run different events.
+* **Public list.** Each campaign's list is a numbered table showing #, Item, Description, Image and Qty needed. Each item has a Reserve button, which becomes a disabled "All Reserved" once the item is taken.
 * **Simple sign-up.** People reserve with their name, email and phone and tick a consent box. They then see a confirmation code. Logging in is optional, and you choose in Settings whether to require it.
 * **Clear messages.** The list shows when sign-ups open and when they have closed. It shows "All items have been accounted for at this time" for a fully reserved campaign, and "There are no active events at this time" when nothing is listed.
 * **Event List page.** The page is created for you on activation. Settings shows it, and every campaign's shortcode.
 * **Reservations report.** Filter the reservations, cancel one to make its quantity available again, and export to CSV.
-* **Roles.** Administrators, Editors, Authors and Contributors can maintain the lists and see the report. Only administrators can change Settings.
+* **Roles.** Administrators, Editors, Authors and Contributors can maintain the lists and see the report. Optionally, Authors and Contributors see only their own campaigns. Only administrators can change Settings.
 * **Privacy.** WordPress personal-data export and erase both work.
 
 = Security =
@@ -50,7 +52,7 @@ Please report security problems privately. Email sysop@maddogproductions.online,
 
 == Installation ==
 
-1. Go to Plugins > Add New > Upload Plugin, choose wp-event-list-1.0.0.zip, and press Install Now. The plugin folder must be named exactly `wp-event-list`.
+1. Go to Plugins > Add New > Upload Plugin, choose wp-event-list-1.1.0.zip, and press Install Now. The plugin folder must be named exactly `wp-event-list`.
 2. Activate WP Event List. This creates an "Event List" page.
 3. Open Event List > Settings. Read the disclaimer, check Installation health, and choose your options.
 4. Open Event List > Campaigns & Items and press Add Campaign. Enter the date, time and place, save, then add the items.
@@ -82,10 +84,17 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.1.0 =
+* Event summary page with a View items button per campaign; a single campaign opens directly.
+* Campaign owners, and an optional setting to restrict Authors and Contributors to their own campaigns, enforced on every read, change and export.
+
 = 1.0.0 =
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Adds an event summary page and optional per-owner campaign access. Existing campaigns belong to their creator.
 
 = 1.0.0 =
 First release.

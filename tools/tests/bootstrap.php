@@ -351,7 +351,7 @@ class WPEL_Test_WPDB {
 		if ( preg_match( '/^SELECT \* FROM wp_wpel_events WHERE id = %d$/', $sql ) ) {
 			return isset( $this->t['events'][ $a[0] ] ) ? clone $this->t['events'][ $a[0] ] : null;
 		}
-		if ( 0 === strpos( $sql, 'SELECT id, item_id, qty, status FROM wp_wpel_reservations WHERE id = %d FOR UPDATE' ) ) {
+		if ( 0 === strpos( $sql, 'SELECT id, item_id, event_id, qty, status FROM wp_wpel_reservations WHERE id = %d FOR UPDATE' ) ) {
 			return isset( $this->t['reservations'][ $a[0] ] ) ? clone $this->t['reservations'][ $a[0] ] : null;
 		}
 		throw new LogicException( 'Unknown get_row: ' . $sql );
@@ -376,6 +376,36 @@ class WPEL_Test_WPDB {
 		return 1;
 	}
 
+	public function update( $table, array $data, array $where, $formats = null, $where_formats = null ) {
+		$name = $this->name( $table );
+		if ( array( 'id' ) !== array_keys( $where ) ) {
+			throw new LogicException( 'Unknown update: ' . $table );
+		}
+		$id = (int) $where['id'];
+		if ( ! isset( $this->t[ $name ][ $id ] ) ) {
+			return 0;
+		}
+		foreach ( $data as $k => $v ) {
+			$this->t[ $name ][ $id ]->$k = $v;
+		}
+		return 1;
+	}
+	public function delete( $table, array $where, $formats = null ) {
+		$name = $this->name( $table );
+		$n    = 0;
+		foreach ( $this->t[ $name ] as $id => $row ) {
+			$hit = true;
+			foreach ( $where as $k => $v ) {
+				$hit = $hit && (int) $row->$k === (int) $v;
+			}
+			if ( $hit ) {
+				unset( $this->t[ $name ][ $id ] );
+				++$n;
+			}
+		}
+		return $n;
+	}
+
 	/* Fixtures. */
 	public function add_event( array $over = array() ) {
 		$id                        = count( $this->t['events'] ) + 1;
@@ -392,6 +422,7 @@ class WPEL_Test_WPDB {
 				'info_url'            => '',
 				'max_per_reservation' => 0,
 				'status'              => 'open',
+				'owner_id'            => 0,
 			),
 			$over
 		);
@@ -428,7 +459,7 @@ function wpel_reset( array $settings = array() ) {
 	$GLOBALS['wpel_t']['options']       = array( 'wpel_settings' => $settings );
 }
 
-foreach ( array( 'util', 'qty', 'input', 'settings', 'db', 'data', 'reservations' ) as $wpel_f ) {
+foreach ( array( 'util', 'qty', 'input', 'settings', 'access', 'db', 'data', 'reservations' ) as $wpel_f ) {
 	require WPEL_DIR . 'includes/class-wpel-' . $wpel_f . '.php';
 }
 

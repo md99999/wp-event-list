@@ -13,7 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 $wpel_edit_raw = WPEL_Util::get( 'edit' );
 $wpel_is_new   = 'new' === $wpel_edit_raw;
 $wpel_edit_id  = WPEL_Util::id( $wpel_edit_raw );
-$wpel_event    = $wpel_edit_id ? WPEL_Data::event( $wpel_edit_id ) : null;
+// Only a campaign this user may change; anyone else's shows the list, as if it did not exist.
+$wpel_event    = $wpel_edit_id ? WPEL_Data::own_event( $wpel_edit_id ) : null;
+$wpel_reassign = WPEL_Access::can_reassign();
 
 /** Value for a field: kept input after a refused save, else the record, else ''. */
 $wpel_pick = function ( array $kept, $key, $fallback ) {
@@ -45,11 +47,12 @@ if ( ! $wpel_is_new && ! $wpel_event ) :
 			<th><?php esc_html_e( 'Sign-ups', 'wp-event-list' ); ?></th>
 			<th><?php esc_html_e( 'Items', 'wp-event-list' ); ?></th>
 			<th><?php esc_html_e( 'Reserved / needed', 'wp-event-list' ); ?></th>
+			<th><?php esc_html_e( 'Owner', 'wp-event-list' ); ?></th>
 			<th><?php esc_html_e( 'Shortcode', 'wp-event-list' ); ?></th>
 		</tr></thead>
 		<tbody>
 		<?php if ( ! $wpel_events ) : ?>
-			<tr><td colspan="7"><?php esc_html_e( 'No campaigns yet. Press "Add Campaign" to create one.', 'wp-event-list' ); ?></td></tr>
+			<tr><td colspan="8"><?php esc_html_e( 'No campaigns yet. Press "Add Campaign" to create one.', 'wp-event-list' ); ?></td></tr>
 		<?php endif; ?>
 		<?php foreach ( $wpel_events as $wpel_ev ) : ?>
 			<?php
@@ -69,6 +72,7 @@ if ( ! $wpel_is_new && ! $wpel_event ) :
 				<td><span class="wpel-status wpel-status-<?php echo esc_attr( 'open' === $wpel_w ? 'open' : 'closed' ); ?>"><?php echo esc_html( $wpel_w_text ); ?></span></td>
 				<td><?php echo esc_html( number_format_i18n( (int) $wpel_ev->item_count ) ); ?></td>
 				<td><?php echo esc_html( number_format_i18n( (int) $wpel_ev->total_reserved ) . ' / ' . number_format_i18n( (int) $wpel_ev->total_needed ) ); ?></td>
+				<td><?php echo esc_html( WPEL_Access::owner_name( $wpel_ev ) ); ?></td>
 				<td><code>[event_list campaign="<?php echo esc_html( (int) $wpel_ev->id ); ?>"]</code></td>
 			</tr>
 		<?php endforeach; ?>
@@ -92,6 +96,7 @@ $wpel_e    = array(
 	'signup_close'        => $wpel_pick( $wpel_kept, 'signup_close', $wpel_event ? WPEL_Util::to_input_datetime( $wpel_event->signup_close ) : '' ),
 	'max_per_reservation' => $wpel_pick( $wpel_kept, 'max_per_reservation', ( $wpel_event && (int) $wpel_event->max_per_reservation > 0 ) ? (string) (int) $wpel_event->max_per_reservation : '' ),
 	'status'              => $wpel_pick( $wpel_kept, 'status', $wpel_event ? $wpel_event->status : 'open' ),
+	'owner_id'            => $wpel_pick( $wpel_kept, 'owner_id', $wpel_event ? (string) (int) $wpel_event->owner_id : (string) get_current_user_id() ),
 );
 ?>
 <h1><?php echo esc_html( $wpel_event ? __( 'Edit Campaign', 'wp-event-list' ) : __( 'Add a Campaign', 'wp-event-list' ) ); ?></h1>
@@ -163,6 +168,29 @@ $wpel_e    = array(
 				<option value="open" <?php selected( $wpel_e['status'], 'open' ); ?>><?php esc_html_e( 'Open: shown, and taking reservations between the times above', 'wp-event-list' ); ?></option>
 				<option value="closed" <?php selected( $wpel_e['status'], 'closed' ); ?>><?php esc_html_e( 'Closed: hidden', 'wp-event-list' ); ?></option>
 			</select></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="wpel-owner"><?php esc_html_e( 'Owner', 'wp-event-list' ); ?></label></th>
+			<td>
+				<?php if ( $wpel_reassign ) : ?>
+					<select id="wpel-owner" name="wpel[owner_id]">
+						<?php
+						$wpel_owners = WPEL_Access::owners();
+						if ( '' !== $wpel_e['owner_id'] && ! isset( $wpel_owners[ (int) $wpel_e['owner_id'] ] ) ) :
+							// Current owner no longer allowed to manage campaigns: show it, but it cannot be saved again.
+							?>
+							<option value="" selected><?php esc_html_e( '(choose an owner)', 'wp-event-list' ); ?></option>
+						<?php endif; ?>
+						<?php foreach ( $wpel_owners as $wpel_uid => $wpel_uname ) : ?>
+							<option value="<?php echo esc_attr( (int) $wpel_uid ); ?>" <?php selected( (int) $wpel_e['owner_id'], (int) $wpel_uid ); ?>><?php echo esc_html( $wpel_uname ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description"><?php esc_html_e( 'Who runs this campaign. With "Own campaigns only" on in Settings, Authors and Contributors see only the campaigns they own.', 'wp-event-list' ); ?></p>
+				<?php else : ?>
+					<?php echo esc_html( $wpel_event ? WPEL_Access::owner_name( $wpel_event ) : wp_get_current_user()->display_name ); ?>
+					<p class="description"><?php esc_html_e( 'An Administrator or Editor can give this campaign to someone else.', 'wp-event-list' ); ?></p>
+				<?php endif; ?>
+			</td>
 		</tr>
 	</table>
 	<?php submit_button( $wpel_event ? __( 'Save Campaign', 'wp-event-list' ) : __( 'Create Campaign', 'wp-event-list' ) ); ?>
