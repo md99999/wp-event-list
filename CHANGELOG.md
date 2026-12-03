@@ -6,7 +6,7 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 
 ### Added
 
-- **Event summary.** With more than one active campaign, `[event_list]` now lists them first: a thumbnail, the name, date and time, place, how many items are still needed, and a **View items** button. The button opens that campaign's items on the same page (`?wpel_campaign=ID`) with an *All events* link back. With only one active campaign, its items show straight away. `[event_list campaign="ID"]` is unchanged.
+- **Event summary.** With more than one active campaign, `[event_list]` now lists them first: a thumbnail (opens full size), the name, date and time, place, the Event Details link, how many items are still needed, and a **View items** button. The button opens that campaign's items on the same page (`?wpel_campaign=ID`) with an *All events* link back. With only one active campaign, its items show straight away. `[event_list campaign="ID"]` is unchanged.
 - **Campaign owners.** Each campaign belongs to the user who created it (existing campaigns: their creator), shown in a new *Owner* column. Administrators and Editors can reassign it from the campaign screen.
 - **Own campaigns only** setting, off by default: *Restrict Authors and Contributors to their own campaigns*. When on, they see and change only the campaigns they own, with their items, reservations and CSV export. Administrators and Editors always see everything (new capability `wpel_manage_all`).
 

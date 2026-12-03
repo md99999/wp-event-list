@@ -59,6 +59,11 @@ foreach ( $wpel_events as $wpel_ev ) :
 					&middot; <span class="wpel-when-place"><?php echo esc_html( $wpel_ev->location ); ?></span>
 				<?php endif; ?>
 			</p>
+			<?php if ( '' !== (string) $wpel_ev->info_url ) : ?>
+				<p class="wpel-details">
+					<a href="<?php echo esc_url( $wpel_ev->info_url, array( 'https' ) ); ?>" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><?php esc_html_e( 'Event Details', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'wp-event-list' ); ?></span></a>
+				</p>
+			<?php endif; ?>
 			<p class="wpel-card-status">
 				<?php
 				if ( 'open' !== $wpel_window ) {
