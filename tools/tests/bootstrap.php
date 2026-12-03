@@ -285,7 +285,7 @@ class WPEL_Test_WPDB {
 			// MySQL: a comparison with NULL is never true, hence the explicit IS NULL arms.
 			if ( ! $i || ! $e || 'open' !== $e->status
 				|| ( null !== $e->signup_open && ! ( $e->signup_open <= $now_open ) )
-				|| ( null !== $e->signup_close && ! ( $e->signup_close > $now_close ) ) ) {
+				|| ! ( ( null !== $e->signup_close ? $e->signup_close : $e->event_start ) > $now_close ) ) { // COALESCE( signup_close, event_start ) > now
 				return 0;
 			}
 			// MySQL evaluates qty_reserved + %d <= qty_needed on unsigned ints.

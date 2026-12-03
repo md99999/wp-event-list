@@ -26,6 +26,7 @@ class WPEL_Settings {
 			'max_per_reservation' => 10, // Site-wide default; each event can set its own (1 to 1,000,000).
 			'rate_limit'          => 10, // Reservations per visitor per hour; 0 turns the limit off.
 			'empty_message'       => __( 'All items have been accounted for at this time. Thank you!', 'wp-event-list' ),
+			'none_message'        => __( 'There are no active events at this time.', 'wp-event-list' ),
 			'uninstall_delete'    => 0,
 		);
 	}
@@ -86,6 +87,8 @@ class WPEL_Settings {
 
 		$msg = WPEL_Util::text( isset( $raw['empty_message'] ) ? $raw['empty_message'] : '', self::EMPTY_MESSAGE_MAX );
 		$out['empty_message'] = '' === $msg ? self::defaults()['empty_message'] : $msg;
+		$msg                  = WPEL_Util::text( isset( $raw['none_message'] ) ? $raw['none_message'] : '', self::EMPTY_MESSAGE_MAX );
+		$out['none_message']  = '' === $msg ? self::defaults()['none_message'] : $msg;
 
 		// Delete-on-uninstall: turning it on needs the warning box and the typed word.
 		if ( empty( $raw['uninstall_delete'] ) ) {

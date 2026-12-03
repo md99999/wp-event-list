@@ -145,7 +145,7 @@ $wpel_e    = array(
 		<tr>
 			<th scope="row"><label for="wpel-close"><?php esc_html_e( 'Sign-ups close', 'wp-event-list' ); ?></label></th>
 			<td><input type="datetime-local" id="wpel-close" name="wpel[signup_close]" value="<?php echo esc_attr( $wpel_e['signup_close'] ); ?>">
-				<p class="description"><?php esc_html_e( 'Optional. From this time the campaign leaves the list and reservations are refused. Blank keeps it open until you set the status to Closed.', 'wp-event-list' ); ?></p></td>
+				<p class="description"><?php esc_html_e( 'Optional. From this time reservations are refused and the list says sign-ups are closed. Blank closes sign-ups at the event date and time above. The campaign leaves the list once both times have passed.', 'wp-event-list' ); ?></p></td>
 		</tr>
 		<tr>
 			<th scope="row"><label for="wpel-max"><?php esc_html_e( 'Maximum per reservation', 'wp-event-list' ); ?></label></th>

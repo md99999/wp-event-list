@@ -53,17 +53,21 @@ class WPEL_Data {
 	}
 
 	/**
-	 * Campaigns a shortcode shows: status Open and not past their sign-up
-	 * close, soonest first. Campaigns whose sign-ups have not opened yet are
-	 * included so the list can say when they open.
+	 * Campaigns a shortcode shows: status Open, soonest first, until the
+	 * later of the event date and time and the sign-ups close time. So a
+	 * campaign before its sign-ups open says when they open; a fully reserved
+	 * one says everything is accounted for; one whose sign-ups have closed
+	 * says so (no Reserve buttons); and it leaves the list once both times
+	 * have passed.
 	 *
 	 * @param int $event_id Only this campaign (0 = any).
 	 */
 	public static function public_events( $event_id = 0 ) {
 		global $wpdb;
 		$e    = WPEL_DB::table( 'events' );
-		$sql  = "SELECT * FROM $e WHERE status = 'open' AND ( signup_close IS NULL OR signup_close > %s )";
-		$args = array( WPEL_Util::now() );
+		$now  = WPEL_Util::now();
+		$sql  = "SELECT * FROM $e WHERE status = 'open' AND ( event_start > %s OR signup_close > %s )";
+		$args = array( $now, $now );
 		if ( $event_id ) {
 			$sql   .= ' AND id = %d';
 			$args[] = (int) $event_id;
@@ -73,8 +77,16 @@ class WPEL_Data {
 	}
 
 	/**
+	 * When sign-ups end: the sign-ups close time, or when none is set, the
+	 * event's own date and time.
+	 */
+	public static function closes_at( $event ) {
+		return ! empty( $event->signup_close ) ? (string) $event->signup_close : (string) $event->event_start;
+	}
+
+	/**
 	 * Where a campaign's sign-ups stand at $now (site time zone): 'closed'
-	 * (status Closed, or at/after signup_close), 'not_yet' (before
+	 * (status Closed, or at/after closes_at()), 'not_yet' (before
 	 * signup_open) or 'open'.
 	 *
 	 * @param object      $event Campaign row.
@@ -84,8 +96,9 @@ class WPEL_Data {
 		if ( ! $event || 'open' !== $event->status ) {
 			return 'closed';
 		}
-		$now = null === $now ? WPEL_Util::now() : (string) $now;
-		if ( ! empty( $event->signup_close ) && (string) $event->signup_close <= $now ) {
+		$now   = null === $now ? WPEL_Util::now() : (string) $now;
+		$close = self::closes_at( $event );
+		if ( '' === $close || $close <= $now ) {
 			return 'closed';
 		}
 		if ( ! empty( $event->signup_open ) && (string) $event->signup_open > $now ) {

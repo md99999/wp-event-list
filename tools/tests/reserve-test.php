@@ -216,9 +216,15 @@ wpel_check( is_int( $r ) && false === strpos( $db()->t['events'][ $r ]->location
 // The test clock is 2026-12-03 10:00:00 (current_time('mysql') = site time).
 $now = $GLOBALS['wpel_t']['now'];
 $w   = function ( $open, $close, $status = 'open' ) {
-	return WPEL_Data::window( (object) array( 'status' => $status, 'signup_open' => $open, 'signup_close' => $close ) );
+	return WPEL_Data::window( (object) array( 'status' => $status, 'signup_open' => $open, 'signup_close' => $close, 'event_start' => '2026-12-20 17:00:00' ) );
 };
 wpel_check( 'open' === $w( null, null ), 'window: no limits is open' );
+$ev_at = function ( $start, $close = null ) {
+	return WPEL_Data::window( (object) array( 'status' => 'open', 'signup_open' => null, 'signup_close' => $close, 'event_start' => $start ) );
+};
+wpel_check( 'open' === $ev_at( '2026-12-03 10:00:01' ), 'window: with no close time, one second before the event starts is open' );
+wpel_check( 'closed' === $ev_at( '2026-12-03 10:00:00' ), 'window: with no close time, sign-ups close when the event starts' );
+wpel_check( 'open' === $ev_at( '2026-12-01 10:00:00', '2026-12-05 00:00:00' ), 'window: a close time after the event date wins (event passed, sign-ups still open)' );
 wpel_check( 'not_yet' === $w( '2026-12-03 10:00:01', null ), 'window: one second before opening is not yet open' );
 wpel_check( 'open' === $w( '2026-12-03 10:00:00', null ), 'window: the exact opening second is open' );
 wpel_check( 'open' === $w( null, '2026-12-03 10:00:01' ), 'window: one second before closing is open' );
@@ -226,7 +232,7 @@ wpel_check( 'closed' === $w( null, '2026-12-03 10:00:00' ), 'window: the exact c
 wpel_check( 'closed' === $w( null, '2026-12-03 09:59:59' ), 'window: one second after closing is closed' );
 wpel_check( 'closed' === $w( null, null, 'closed' ), 'window: status Closed is closed whatever the times' );
 wpel_check( 'closed' === $w( '2026-12-04 00:00:00', '2026-12-01 00:00:00' ), 'window: a corrupt row (closes before it opens) is closed, not open' );
-wpel_check( 0 === strpos( WPEL_Data::closed_reason( (object) array( 'status' => 'open', 'signup_open' => '2026-12-05 09:00:00', 'signup_close' => null ) ), 'Sign-ups open ' ), 'not-yet message says when sign-ups open' );
+wpel_check( 0 === strpos( WPEL_Data::closed_reason( (object) array( 'status' => 'open', 'signup_open' => '2026-12-05 09:00:00', 'signup_close' => null, 'event_start' => '2026-12-20 17:00:00' ) ), 'Sign-ups open ' ), 'not-yet message says when sign-ups open' );
 
 wpel_reset();
 $soon   = $db()->add_event( array( 'signup_open' => '2026-12-03 10:00:01' ) );
@@ -420,5 +426,24 @@ wpel_check( $o['errors'] && false !== strpos( implode( ' ', $o['errors'] ), 'Sig
 $db()->t['events'][ $ev ]->signup_open = '2026-12-03 10:00:00';
 $o = wpel_submit( $item, array( 'wpel_qty' => '2' ) );
 wpel_check( null !== $o['redirect'] && 2 === $db()->reserved( $item ), 'form: a submission at the opening second is accepted' );
+
+/* ------------------------- No close time: sign-ups end at the event. */
+wpel_reset();
+$ev   = $db()->add_event( array( 'event_start' => '2026-12-03 09:59:59' ) );
+$item = $db()->add_item( $ev, 5 );
+$r    = WPEL_Reservations::reserve( $item, 1, $person );
+wpel_check( is_wp_error( $r ) && 0 === $db()->reserved( $item ), 'reserve after the event has started (no close time) is refused' );
+$db()->t['events'][ $ev ]->event_start = '2026-12-03 10:00:01';
+$r = WPEL_Reservations::reserve( $item, 1, $person );
+wpel_check( is_array( $r ) && 1 === $db()->reserved( $item ), 'reserve one second before the event (no close time) is accepted' );
+
+/* ------------------------------------------------- Messages (settings). */
+wpel_reset();
+$s = WPEL_Settings::sanitize( array( 'max_per_reservation' => '10', 'rate_limit' => '10', 'none_message' => '' ) );
+wpel_check( 'There are no active events at this time.' === $s['none_message'], 'blank "no active events" message falls back to the default' );
+$s = WPEL_Settings::sanitize( array( 'max_per_reservation' => '10', 'rate_limit' => '10', 'none_message' => 'Nothing yet <script>alert(1)</script>' ) );
+wpel_check( false === strpos( $s['none_message'], '<' ), '"no active events" message has markup stripped' );
+$s = WPEL_Settings::sanitize( array( 'max_per_reservation' => '10', 'rate_limit' => '10', 'none_message' => array( 'x' ) ) );
+wpel_check( 'There are no active events at this time.' === $s['none_message'], '"no active events" message sent as an array falls back to the default' );
 
 wpel_done();

@@ -119,7 +119,12 @@ $wpel_events = WPEL_Data::events();
 		<tr>
 			<th scope="row"><label for="wpel-empty"><?php esc_html_e( 'When everything is reserved', 'wp-event-list' ); ?></label></th>
 			<td><input type="text" id="wpel-empty" name="wpel[empty_message]" class="large-text" maxlength="<?php echo esc_attr( WPEL_Settings::EMPTY_MESSAGE_MAX ); ?>" value="<?php echo esc_attr( $wpel_s['empty_message'] ); ?>">
-				<p class="description"><?php esc_html_e( 'Shown instead of a list when every item is reserved, or when there are no open events. Plain text.', 'wp-event-list' ); ?></p></td>
+				<p class="description"><?php esc_html_e( 'Shown under a campaign instead of its items once every item is reserved. The campaign stays listed until its sign-ups close (or, with no close time, until its date and time). Plain text.', 'wp-event-list' ); ?></p></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="wpel-none"><?php esc_html_e( 'When there are no active events', 'wp-event-list' ); ?></label></th>
+			<td><input type="text" id="wpel-none" name="wpel[none_message]" class="large-text" maxlength="<?php echo esc_attr( WPEL_Settings::EMPTY_MESSAGE_MAX ); ?>" value="<?php echo esc_attr( $wpel_s['none_message'] ); ?>">
+				<p class="description"><?php esc_html_e( 'Shown on the Event List page when no campaign is listed. Plain text.', 'wp-event-list' ); ?></p></td>
 		</tr>
 	</table>
 

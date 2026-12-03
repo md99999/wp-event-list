@@ -67,7 +67,7 @@ class WPEL_Reservations {
 				WHERE i.id = %d
 				  AND e.status = 'open'
 				  AND ( e.signup_open IS NULL OR e.signup_open <= %s )
-				  AND ( e.signup_close IS NULL OR e.signup_close > %s )
+				  AND COALESCE( e.signup_close, e.event_start ) > %s
 				  AND i.qty_reserved + %d <= i.qty_needed",
 				$qty,
 				$now,

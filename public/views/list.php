@@ -15,7 +15,7 @@ $wpel_empty_msg = (string) WPEL_Settings::get( 'empty_message' );
 
 if ( ! $wpel_events ) :
 	?>
-	<div class="wpel-empty" role="status"><?php echo esc_html( $wpel_empty_msg ); ?></div>
+	<div class="wpel-empty" role="status"><?php echo esc_html( (string) WPEL_Settings::get( 'none_message' ) ); ?></div>
 	<?php
 	return;
 endif;
