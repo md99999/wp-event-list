@@ -145,12 +145,12 @@ $wpel_e    = array(
 		<tr>
 			<th scope="row"><label for="wpel-open"><?php esc_html_e( 'Sign-ups open', 'wp-event-list' ); ?></label></th>
 			<td><input type="datetime-local" id="wpel-open" name="wpel[signup_open]" value="<?php echo esc_attr( $wpel_e['signup_open'] ); ?>">
-				<p class="description"><?php esc_html_e( 'Optional, to delay the start. Before this time the list shows when sign-ups open, and reservations are refused. Blank opens them straight away.', 'wp-event-list' ); ?></p></td>
+				<p class="description"><?php esc_html_e( 'Optional, to delay the start. Must be before Sign-ups close and before the event date and time. Before this time the list shows when sign-ups open, and reservations are refused. Blank opens them straight away.', 'wp-event-list' ); ?></p></td>
 		</tr>
 		<tr>
 			<th scope="row"><label for="wpel-close"><?php esc_html_e( 'Sign-ups close', 'wp-event-list' ); ?></label></th>
 			<td><input type="datetime-local" id="wpel-close" name="wpel[signup_close]" value="<?php echo esc_attr( $wpel_e['signup_close'] ); ?>">
-				<p class="description"><?php esc_html_e( 'Optional. From this time reservations are refused and the list says sign-ups are closed. Blank closes sign-ups at the event date and time above. The campaign leaves the list once both times have passed.', 'wp-event-list' ); ?></p></td>
+				<p class="description"><?php esc_html_e( 'Optional, and at or before the event date and time above. From this time reservations are refused and the list says sign-ups are closed. Blank closes sign-ups at the event date and time. The campaign leaves the list once both times have passed.', 'wp-event-list' ); ?></p></td>
 		</tr>
 		<tr>
 			<th scope="row"><label for="wpel-max"><?php esc_html_e( 'Maximum per reservation', 'wp-event-list' ); ?></label></th>

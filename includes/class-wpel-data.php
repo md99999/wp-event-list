@@ -195,6 +195,13 @@ class WPEL_Data {
 		if ( is_string( $open ) && is_string( $close ) && $open >= $close ) {
 			$errors->add( 'wpel_window', __( 'Sign-ups must open before they close.', 'wp-event-list' ) );
 		}
+		// Both are 'Y-m-d H:i:s' in the site time zone, so string order is time order.
+		if ( is_string( $start ) && is_string( $close ) && $close > $start ) {
+			$errors->add( 'wpel_close_after', __( 'Sign-ups must close at or before the event date and time. Leave Sign-ups close blank to close them when the event starts.', 'wp-event-list' ) );
+		}
+		if ( is_string( $start ) && is_string( $open ) && $open >= $start ) {
+			$errors->add( 'wpel_open_after', __( 'Sign-ups must open before the event date and time.', 'wp-event-list' ) );
+		}
 		$image = WPEL_Util::image_url( self::raw( $raw, 'image_url' ) );
 		if ( null === $image ) {
 			$errors->add( 'wpel_image', __( 'The image URL must be a complete https:// address (at most 2,048 characters), or blank.', 'wp-event-list' ) );

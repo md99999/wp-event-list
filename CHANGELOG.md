@@ -2,6 +2,12 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-03
+
+### Fixed
+
+- **Sign-ups close could be set after the event.** Saving a campaign now refuses a *Sign-ups close* later than the event date and time, and a *Sign-ups open* at or after it (as well as open at or after close, as before). The check runs on the server, the admin sees a clear message, and what was typed stays in the form. Closing exactly at the event time, or leaving it blank, is still fine. Campaigns saved earlier with a later close time keep working; the rule applies the next time they are saved.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added
@@ -60,5 +66,6 @@ First release.
 - Direct-access guards and `.htaccess` deny rules.
 - See [SECURITY.md](SECURITY.md).
 
+[1.1.1]: https://github.com/md99999/wp-event-list/releases/tag/v1.1.1
 [1.1.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.1.0
 [1.0.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.0.0

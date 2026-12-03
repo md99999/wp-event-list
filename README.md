@@ -50,7 +50,7 @@ There is no build step; the zip just has to hold one folder named `wp-event-list
 
 ```bash
 # With git (packs the last commit; .gitattributes leaves out tools/ and dot-files)
-git archive --format=zip --prefix=wp-event-list/ -o ../wp-event-list-1.1.0.zip HEAD
+git archive --format=zip --prefix=wp-event-list/ -o ../wp-event-list-1.1.1.zip HEAD
 
 # With PHP only (packs the working tree; refuses to build if files and the health-check manifest disagree)
 php tools/build-zip.php
@@ -122,7 +122,7 @@ Email **sysop@maddogproductions.online**, or use *Security > Report a vulnerabil
 - **CSRF and access control**: every form carries a nonce bound to its action (and to the record id for edits, deletes and cancels, and to the item for reservations). Admin actions go through one dispatcher that checks POST, the nonce and the capability before any input is read. With *own campaigns only* on, the data layer also checks the campaign's owner on every save, delete, cancel, report and export (see *Roles and permissions*); ids are validated strictly (digits only) before any lookup.
 - **Public campaign links**: `?wpel_campaign=` must be 1 to 18 ASCII digits naming a campaign that is currently listed; anything else (text, signs, `3abc`, a closed or finished campaign) shows a friendly message and the summary. The value is never echoed back. Every admin page checks its capability; views are included from a fixed list, so no request value reaches a file path (no path traversal).
 - **Image and Event Details URLs**: optional, https only, with a host, no credentials, no spaces, quotes, angle brackets, backslashes, backticks or control characters, at most 2,048 characters, and refused (not repaired) if `esc_url_raw()` would change them, so `javascript:`, `data:`, `http:` and protocol-relative links never get stored. Printed through `esc_url( ..., array( 'https' ) )`; links open in a new tab with `rel="noopener noreferrer"`, and images use `referrerpolicy="no-referrer"`. The server never fetches them.
-- **Dates and times**: the event and sign-up times must come exactly as a date picker sends them (`YYYY-MM-DDTHH:MM`); impossible dates such as 30 February, extra text, time zones and line breaks are refused. *Sign-ups open* must be before *Sign-ups close*. Times are compared in the site time zone (`current_time()`).
+- **Dates and times**: the event and sign-up times must come exactly as a date picker sends them (`YYYY-MM-DDTHH:MM`); impossible dates such as 30 February, extra text, time zones and line breaks are refused. *Sign-ups open* must be before *Sign-ups close* and before the event; *Sign-ups close* must be at or before the event date and time. Times are compared in the site time zone (`current_time()`).
 - **CSV export** is a POST behind a nonce and `wpel_reports`, and neutralises spreadsheet formula injection (a cell starting with `=`, `+`, `-`, `@`, tab or line break, even after spaces, gets a leading `'`).
 - **Direct access**: every PHP file exits unless WordPress loaded it, every folder has a `index.php`, PHP folders have a deny-all `.htaccess`, `assets/` serves only CSS, and the top-level `.htaccess` refuses hidden paths and non-asset files on Apache.
 - **Installation health check** (*Settings*): folder name, other copies, `.git`, unexpected files, missing guards, PHP / WordPress / database versions, HTTPS, on-screen PHP errors, tables, InnoDB, schema version; **Run web checks** asks the site whether it serves `README.md` and `.git/HEAD`.

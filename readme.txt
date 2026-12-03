@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -52,7 +52,7 @@ Please report security problems privately. Email sysop@maddogproductions.online,
 
 == Installation ==
 
-1. Go to Plugins > Add New > Upload Plugin, choose wp-event-list-1.1.0.zip, and press Install Now. The plugin folder must be named exactly `wp-event-list`.
+1. Go to Plugins > Add New > Upload Plugin, choose wp-event-list-1.1.1.zip, and press Install Now. The plugin folder must be named exactly `wp-event-list`.
 2. Activate WP Event List. This creates an "Event List" page.
 3. Open Event List > Settings. Read the disclaimer, check Installation health, and choose your options.
 4. Open Event List > Campaigns & Items and press Add Campaign. Enter the date, time and place, save, then add the items.
@@ -84,6 +84,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.1.1 =
+* Fix: sign-ups can no longer be set to close after the event, or to open at or after it.
+
 = 1.1.0 =
 * Event summary page with a View items button per campaign; a single campaign opens directly.
 * Campaign owners, and an optional setting to restrict Authors and Contributors to their own campaigns, enforced on every read, change and export.
@@ -92,6 +95,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Stops sign-up times being set after the event date and time.
 
 = 1.1.0 =
 Adds an event summary page and optional per-owner campaign access. Existing campaigns belong to their creator.
