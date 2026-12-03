@@ -257,8 +257,9 @@ $wpel_i         = array(
 				<p class="description"><?php esc_html_e( '1 to 1,000,000, and never less than what is already reserved.', 'wp-event-list' ); ?></p></td>
 		</tr>
 		<tr>
-			<th scope="row"><label for="wpel-isort"><?php esc_html_e( 'Order', 'wp-event-list' ); ?></label></th>
-			<td><input type="number" id="wpel-isort" name="wpel[sort_order]" class="small-text" min="0" max="<?php echo esc_attr( WPEL_Data::SORT_MAX ); ?>" step="1" value="<?php echo esc_attr( $wpel_i['sort_order'] ); ?>"></td>
+			<th scope="row"><label for="wpel-isort"><?php esc_html_e( 'Sort order', 'wp-event-list' ); ?></label></th>
+			<td><input type="number" id="wpel-isort" name="wpel[sort_order]" class="small-text" min="0" max="<?php echo esc_attr( WPEL_Data::SORT_MAX ); ?>" step="1" aria-describedby="wpel-isort-help" value="<?php echo esc_attr( $wpel_i['sort_order'] ); ?>">
+				<p class="description" id="wpel-isort-help"><?php esc_html_e( 'Where this item appears in the list: lower numbers show first (0 to 9,999). The # column on the public list is just the position, not this number.', 'wp-event-list' ); ?></p></td>
 		</tr>
 	</table>
 	<?php submit_button( $wpel_item ? __( 'Save Item', 'wp-event-list' ) : __( 'Add Item', 'wp-event-list' ), 'primary', 'submit', false ); ?>
