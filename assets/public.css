@@ -1,0 +1,31 @@
+/* WP Needs List front end. Inherits the theme's fonts and colours. */
+.wpnl { margin: 0 0 24px; }
+.wpnl .wpnl-event { margin: 0 0 32px; }
+.wpnl .wpnl-campaign { margin: 0; font-size: .8em; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.wpnl .wpnl-event-title { margin: 2px 0 4px; }
+.wpnl .wpnl-when, .wpnl .wpnl-close { margin: 0 0 8px; opacity: .85; }
+.wpnl .wpnl-scroll { overflow-x: auto; }
+.wpnl .wpnl-table { width: 100%; border-collapse: collapse; }
+.wpnl .wpnl-table th, .wpnl .wpnl-table td { text-align: left; padding: 8px; border-bottom: 1px solid rgba(0,0,0,.12); vertical-align: middle; }
+.wpnl .wpnl-num, .wpnl .wpnl-qty { white-space: nowrap; }
+.wpnl .wpnl-img img, .wpnl .wpnl-reserve-item img { object-fit: cover; border-radius: 4px; }
+.wpnl tr.wpnl-full td { opacity: .6; }
+.wpnl .wpnl-btn { display: inline-block; padding: 6px 14px; border-radius: 4px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; line-height: 1.4; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.wpnl .wpnl-btn-primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.wpnl .wpnl-btn[disabled] { cursor: not-allowed; opacity: .6; }
+.wpnl .wpnl-empty { padding: 12px 16px; border-left: 4px solid #16a34a; background: rgba(22,163,74,.08); }
+.wpnl .wpnl-panel { padding: 12px 16px; border: 1px solid rgba(0,0,0,.12); border-radius: 6px; margin: 0 0 16px; }
+.wpnl .wpnl-reserve-item { display: flex; gap: 12px; align-items: flex-start; }
+.wpnl .wpnl-reserve-item p { margin: 0 0 4px; }
+.wpnl .wpnl-notice-error { padding: 8px 12px; margin: 0 0 12px; border-left: 4px solid #d63638; background: #fcf0f1; color: #1d2327; }
+.wpnl .wpnl-form { max-width: 480px; }
+.wpnl .wpnl-field label { display: block; font-weight: 600; margin-bottom: 2px; }
+.wpnl .wpnl-field input[type=text], .wpnl .wpnl-field input[type=email], .wpnl .wpnl-field input[type=tel] { width: 100%; box-sizing: border-box; }
+.wpnl .wpnl-field input[type=number] { width: 120px; }
+.wpnl .wpnl-consent label { font-weight: normal; }
+.wpnl .description { display: block; font-size: .85em; opacity: .75; }
+.wpnl .required { color: #d63638; }
+/* Honeypot: off screen for people, still in the form for bots. */
+.wpnl .wpnl-hp { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; overflow: hidden; }
+.wpnl .screen-reader-text { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(1px,1px,1px,1px); white-space: nowrap; }
+.wpnl .wpnl-confirm-table th { width: 40%; }

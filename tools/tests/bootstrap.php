@@ -1,0 +1,454 @@
+<?php
+/**
+ * Minimal stand-ins for the WordPress functions the tested classes call, so the
+ * tests run with plain PHP: no WordPress install, no database.
+ *
+ * The sanitizers follow WordPress core's own code paths closely, so results
+ * match a live site. $wpdb is an in-memory fake that understands exactly the
+ * statements the plugin sends for reserving and cancelling, including the
+ * conditional UPDATE and transactions, so the quantity rules are exercised
+ * end to end.
+ *
+ * Development only: tools/ is never packed into a release zip.
+ *
+ * @package WPNeedsList
+ */
+
+if ( 'cli' !== PHP_SAPI ) {
+	exit( 1 );
+}
+
+error_reporting( E_ALL );
+set_error_handler(
+	function ( $no, $str, $file, $line ) {
+		throw new ErrorException( $str, 0, $no, $file, $line );
+	}
+);
+
+define( 'ABSPATH', __DIR__ . '/' );
+define( 'MINUTE_IN_SECONDS', 60 );
+define( 'HOUR_IN_SECONDS', 3600 );
+define( 'WPNL_DIR', dirname( __DIR__, 2 ) . '/' );
+define( 'WPNL_URL', 'https://example.test/wp-content/plugins/wp-needs-list/' );
+define( 'WPNL_VERSION', 'test' );
+
+$GLOBALS['wpnl_t'] = array(
+	'transients' => array(),
+	'user'       => 0,
+	'caps'       => array(),
+	'options'    => array(),
+	'now'        => '2026-12-03 10:00:00',
+	'filters'    => array(),
+);
+
+/* ------------------------------------------------------------- i18n etc. */
+function __( $s ) {
+	return $s;
+}
+function esc_html__( $s ) {
+	return esc_html( $s );
+}
+function _n( $a, $b, $n ) {
+	return 1 === $n ? $a : $b;
+}
+function number_format_i18n( $n ) {
+	return number_format( (float) $n );
+}
+function esc_html( $s ) {
+	return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' );
+}
+function esc_attr( $s ) {
+	return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' );
+}
+function wp_die( $msg = '' ) {
+	throw new RuntimeException( 'wp_die: ' . $msg );
+}
+
+/* ------------------------------------------------------------ Sanitizers. */
+function wp_unslash( $v ) {
+	return is_string( $v ) ? stripslashes( $v ) : $v;
+}
+function wp_check_invalid_utf8( $string, $strip = false ) {
+	$string = (string) $string;
+	if ( '' === $string ) {
+		return '';
+	}
+	if ( 1 === @preg_match( '/^./us', $string ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		return $string;
+	}
+	if ( $strip ) {
+		$prev = mb_substitute_character();
+		mb_substitute_character( 'none' );
+		$out = mb_convert_encoding( $string, 'UTF-8', 'UTF-8' );
+		mb_substitute_character( $prev );
+		return $out;
+	}
+	return '';
+}
+function wp_pre_kses_less_than( $content ) {
+	return preg_replace_callback(
+		'%<[^>]*?((?=<)|>|$)%',
+		function ( $m ) {
+			return false === strpos( $m[0], '>' ) ? esc_html( $m[0] ) : $m[0];
+		},
+		$content
+	);
+}
+function wp_strip_all_tags( $text, $remove_breaks = false ) {
+	$text = preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', (string) $text );
+	$text = strip_tags( $text );
+	if ( $remove_breaks ) {
+		$text = preg_replace( '/[\r\n\t ]+/', ' ', $text );
+	}
+	return trim( $text );
+}
+function sanitize_text_field( $str ) {
+	$filtered = wp_check_invalid_utf8( $str );
+	if ( false !== strpos( $filtered, '<' ) ) {
+		$filtered = wp_pre_kses_less_than( $filtered );
+		$filtered = wp_strip_all_tags( $filtered, false );
+		$filtered = str_replace( "<\n", "&lt;\n", $filtered );
+	}
+	$filtered = preg_replace( '/[\r\n\t ]+/', ' ', $filtered );
+	$filtered = trim( $filtered );
+	$found    = false;
+	while ( preg_match( '/%[a-f0-9]{2}/i', $filtered, $match ) ) {
+		$filtered = str_replace( $match[0], '', $filtered );
+		$found    = true;
+	}
+	if ( $found ) {
+		$filtered = trim( preg_replace( '/ +/', ' ', $filtered ) );
+	}
+	return $filtered;
+}
+function sanitize_textarea_field( $s ) {
+	return sanitize_text_field( $s );
+}
+function sanitize_key( $key ) {
+	return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
+}
+function is_email( $email ) {
+	return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
+}
+function sanitize_email( $email ) {
+	return preg_replace( '/[^a-z0-9+_.@-]/i', '', (string) $email );
+}
+function wp_parse_url( $url, $component = -1 ) {
+	return parse_url( $url, $component ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+}
+function esc_url_raw( $url, $protocols = null ) {
+	$p = parse_url( $url, PHP_URL_SCHEME ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+	return ( $protocols && ! in_array( strtolower( (string) $p ), $protocols, true ) ) ? '' : $url;
+}
+function wp_hash( $data ) {
+	return hash_hmac( 'md5', (string) $data, 'test-salt' );
+}
+
+/* ---------------------------------------------------- Users and options. */
+function is_user_logged_in() {
+	return $GLOBALS['wpnl_t']['user'] > 0;
+}
+function get_current_user_id() {
+	return (int) $GLOBALS['wpnl_t']['user'];
+}
+function current_user_can( $cap ) {
+	return in_array( $cap, $GLOBALS['wpnl_t']['caps'], true );
+}
+function get_option( $key, $default = false ) {
+	return isset( $GLOBALS['wpnl_t']['options'][ $key ] ) ? $GLOBALS['wpnl_t']['options'][ $key ] : $default;
+}
+function update_option( $key, $value ) {
+	$GLOBALS['wpnl_t']['options'][ $key ] = $value;
+	return true;
+}
+function current_time( $type ) {
+	return $GLOBALS['wpnl_t']['now'];
+}
+function get_transient( $key ) {
+	return isset( $GLOBALS['wpnl_t']['transients'][ $key ] ) ? $GLOBALS['wpnl_t']['transients'][ $key ] : false;
+}
+function set_transient( $key, $value, $ttl = 0 ) {
+	$GLOBALS['wpnl_t']['transients'][ $key ] = $value;
+	return true;
+}
+function delete_transient( $key ) {
+	unset( $GLOBALS['wpnl_t']['transients'][ $key ] );
+	return true;
+}
+function apply_filters( $hook, $value, ...$args ) {
+	if ( isset( $GLOBALS['wpnl_t']['filters'][ $hook ] ) ) {
+		return call_user_func( $GLOBALS['wpnl_t']['filters'][ $hook ], $value, ...$args );
+	}
+	return $value;
+}
+function add_action() {}
+function add_filter() {}
+function add_shortcode() {}
+function error_log_stub() {}
+
+/** Minimal WP_Error. */
+class WP_Error {
+	private $errors = array();
+	public function __construct( $code = '', $message = '' ) {
+		if ( $code ) {
+			$this->errors[ $code ][] = $message;
+		}
+	}
+	public function add( $code, $message ) {
+		$this->errors[ $code ][] = $message;
+	}
+	public function has_errors() {
+		return ! empty( $this->errors );
+	}
+	public function get_error_messages() {
+		$out = array();
+		foreach ( $this->errors as $list ) {
+			$out = array_merge( $out, $list );
+		}
+		return $out;
+	}
+	public function get_error_code() {
+		$k = array_keys( $this->errors );
+		return $k ? $k[0] : '';
+	}
+}
+function is_wp_error( $v ) {
+	return $v instanceof WP_Error;
+}
+
+/* ---------------------------------------------------------- In-memory DB. */
+
+/**
+ * Fake $wpdb. Holds campaigns, events, items and reservations as arrays and
+ * runs the plugin's statements by matching their SQL templates, applying the
+ * same WHERE conditions MySQL would. A template it does not recognise throws,
+ * so a changed query cannot pass silently.
+ */
+class WPNL_Test_WPDB {
+	public $prefix    = 'wp_';
+	public $insert_id = 0;
+	public $last_error = '';
+	public $t          = array(
+		'campaigns'    => array(),
+		'events'       => array(),
+		'items'        => array(),
+		'reservations' => array(),
+		'audit'        => array(),
+	);
+	public $fail_insert = array(); // Table names whose next insert fails.
+	public $log         = array(); // Every statement run, for assertions.
+	private $snapshot   = null;
+
+	private function name( $table ) {
+		return substr( $table, strlen( 'wp_wpnl_' ) );
+	}
+	public function esc_like( $text ) {
+		return addcslashes( $text, '_%\\' );
+	}
+	public function prepare( $query, ...$args ) {
+		if ( 1 === count( $args ) && is_array( $args[0] ) ) {
+			$args = $args[0];
+		}
+		return array( $query, $args );
+	}
+	public function query( $q ) {
+		if ( is_string( $q ) ) {
+			$this->log[] = $q;
+			if ( 'START TRANSACTION' === $q ) {
+				$this->snapshot = unserialize( serialize( $this->t ) ); // Deep copy: rows are objects.
+				return 0;
+			}
+			if ( 'COMMIT' === $q ) {
+				$this->snapshot = null;
+				return 0;
+			}
+			if ( 'ROLLBACK' === $q ) {
+				if ( null !== $this->snapshot ) {
+					$this->t = $this->snapshot;
+				}
+				$this->snapshot = null;
+				return 0;
+			}
+			throw new LogicException( 'Unprepared query: ' . $q );
+		}
+		list( $sql, $a ) = $q;
+		$this->log[]     = $sql;
+		$sql             = preg_replace( '/\s+/', ' ', $sql );
+
+		// Reserve: the conditional increment.
+		if ( false !== strpos( $sql, 'SET i.qty_reserved = i.qty_reserved + %d' ) ) {
+			list( $qty, $now, $id, $now2, $qty2 ) = $a;
+			$i = isset( $this->t['items'][ $id ] ) ? $this->t['items'][ $id ] : null;
+			$e = $i && isset( $this->t['events'][ $i->event_id ] ) ? $this->t['events'][ $i->event_id ] : null;
+			if ( ! $i || ! $e || 'open' !== $e->status || ( null !== $e->signup_close && ! ( $e->signup_close > $now2 ) ) ) {
+				return 0;
+			}
+			// MySQL evaluates qty_reserved + %d <= qty_needed on unsigned ints.
+			if ( $i->qty_reserved + $qty2 > $i->qty_needed ) {
+				return 0;
+			}
+			$i->qty_reserved += $qty;
+			$i->updated_at    = $now;
+			return 1;
+		}
+		// Cancel: reservation status.
+		if ( false !== strpos( $sql, "SET status = 'cancelled'" ) ) {
+			list( $now, $by, $id ) = $a;
+			$r = isset( $this->t['reservations'][ $id ] ) ? $this->t['reservations'][ $id ] : null;
+			if ( ! $r || 'active' !== $r->status ) {
+				return 0;
+			}
+			$r->status       = 'cancelled';
+			$r->cancelled_at = $now;
+			$r->cancelled_by = $by;
+			return 1;
+		}
+		// Cancel: give the quantity back.
+		if ( false !== strpos( $sql, 'SET qty_reserved = qty_reserved - %d' ) ) {
+			list( $qty, $id, $qty2 ) = $a;
+			$i = isset( $this->t['items'][ $id ] ) ? $this->t['items'][ $id ] : null;
+			if ( ! $i || $i->qty_reserved < $qty2 ) {
+				return 0;
+			}
+			$i->qty_reserved -= $qty;
+			return 1;
+		}
+		// Admin item save: conditional on the live reserved count.
+		if ( false !== strpos( $sql, 'qty_needed = %d, sort_order = %d' ) ) {
+			list( $name, $desc, $img, $needed, $sort, $now, $id, $needed2 ) = $a;
+			$i = isset( $this->t['items'][ $id ] ) ? $this->t['items'][ $id ] : null;
+			if ( ! $i || $i->qty_reserved > $needed2 ) {
+				return 0;
+			}
+			$i->name        = $name;
+			$i->description = $desc;
+			$i->image_url   = $img;
+			$i->qty_needed  = $needed;
+			$i->sort_order  = $sort;
+			return 1;
+		}
+		throw new LogicException( 'Unknown statement: ' . $sql );
+	}
+	public function get_row( $q ) {
+		list( $sql, $a ) = $q;
+		$sql             = preg_replace( '/\s+/', ' ', $sql );
+		if ( preg_match( '/^SELECT \* FROM wp_wpnl_items WHERE id = %d$/', $sql ) ) {
+			return isset( $this->t['items'][ $a[0] ] ) ? clone $this->t['items'][ $a[0] ] : null;
+		}
+		if ( preg_match( '/^SELECT \* FROM wp_wpnl_campaigns WHERE id = %d$/', $sql ) ) {
+			return isset( $this->t['campaigns'][ $a[0] ] ) ? clone $this->t['campaigns'][ $a[0] ] : null;
+		}
+		if ( 0 === strpos( $sql, 'SELECT e.*, c.name AS campaign_name FROM wp_wpnl_events e' ) ) {
+			if ( ! isset( $this->t['events'][ $a[0] ] ) ) {
+				return null;
+			}
+			$e                = clone $this->t['events'][ $a[0] ];
+			$e->campaign_name = ( $e->campaign_id && isset( $this->t['campaigns'][ $e->campaign_id ] ) ) ? $this->t['campaigns'][ $e->campaign_id ]->name : null;
+			return $e;
+		}
+		if ( 0 === strpos( $sql, 'SELECT id, item_id, qty, status FROM wp_wpnl_reservations WHERE id = %d FOR UPDATE' ) ) {
+			return isset( $this->t['reservations'][ $a[0] ] ) ? clone $this->t['reservations'][ $a[0] ] : null;
+		}
+		throw new LogicException( 'Unknown get_row: ' . $sql );
+	}
+	public function insert( $table, array $data, $formats = null ) {
+		$name = $this->name( $table );
+		if ( in_array( $name, $this->fail_insert, true ) ) {
+			$this->fail_insert = array_diff( $this->fail_insert, array( $name ) );
+			return false;
+		}
+		if ( 'reservations' === $name ) {
+			foreach ( $this->t['reservations'] as $r ) {
+				if ( $r->confirmation === $data['confirmation'] ) {
+					return false; // UNIQUE KEY confirmation.
+				}
+			}
+		}
+		$id                       = count( $this->t[ $name ] ) + 1;
+		$row                      = (object) array_merge( array( 'id' => $id ), $data );
+		$this->t[ $name ][ $id ]  = $row;
+		$this->insert_id          = $id;
+		return 1;
+	}
+
+	/* Fixtures. */
+	public function add_event( array $over = array() ) {
+		$id                        = count( $this->t['events'] ) + 1;
+		$this->t['events'][ $id ] = (object) array_merge(
+			array(
+				'id'                  => $id,
+				'campaign_id'         => null,
+				'title'               => 'Covered Dish Supper',
+				'description'         => '',
+				'location'            => '',
+				'event_start'         => '2026-12-20 17:00:00',
+				'signup_close'        => null,
+				'max_per_reservation' => 0,
+				'status'              => 'open',
+			),
+			$over
+		);
+		return $id;
+	}
+	public function add_item( $event_id, $needed, $reserved = 0 ) {
+		$id                       = count( $this->t['items'] ) + 1;
+		$this->t['items'][ $id ] = (object) array(
+			'id'           => $id,
+			'event_id'     => $event_id,
+			'sort_order'   => 0,
+			'name'         => 'Item ' . $id,
+			'description'  => '',
+			'image_url'    => '',
+			'qty_needed'   => $needed,
+			'qty_reserved' => $reserved,
+		);
+		return $id;
+	}
+	public function reserved( $item_id ) {
+		return (int) $this->t['items'][ $item_id ]->qty_reserved;
+	}
+	public function reservation_count() {
+		return count( $this->t['reservations'] );
+	}
+}
+$GLOBALS['wpdb'] = new WPNL_Test_WPDB();
+
+/** Fresh database and settings for each scenario. */
+function wpnl_reset( array $settings = array() ) {
+	$GLOBALS['wpdb']                    = new WPNL_Test_WPDB();
+	$GLOBALS['wpnl_t']['transients']    = array();
+	$GLOBALS['wpnl_t']['filters']       = array();
+	$GLOBALS['wpnl_t']['options']       = array( 'wpnl_settings' => $settings );
+}
+
+foreach ( array( 'util', 'qty', 'input', 'settings', 'db', 'data', 'reservations' ) as $wpnl_f ) {
+	require WPNL_DIR . 'includes/class-wpnl-' . $wpnl_f . '.php';
+}
+
+/** Audit writes are not under test here. */
+class WPNL_Audit {
+	public static $entries = array();
+	public static function log( $action, $type = '', $id = 0, $details = '' ) {
+		self::$entries[] = array( $action, $type, $id, $details );
+	}
+}
+
+/* ------------------------------------------------------------ Tiny runner. */
+$GLOBALS['wpnl_pass'] = 0;
+$GLOBALS['wpnl_fail'] = array();
+
+function wpnl_check( $cond, $name ) {
+	if ( $cond ) {
+		++$GLOBALS['wpnl_pass'];
+	} else {
+		$GLOBALS['wpnl_fail'][] = $name;
+		fwrite( STDERR, "FAIL: $name\n" );
+	}
+}
+
+function wpnl_done() {
+	$p = $GLOBALS['wpnl_pass'];
+	$f = count( $GLOBALS['wpnl_fail'] );
+	echo basename( $_SERVER['SCRIPT_NAME'] ) . ": $p passed, $f failed\n";
+	exit( $f ? 1 : 0 );
+}

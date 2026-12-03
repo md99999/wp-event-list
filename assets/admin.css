@@ -1,0 +1,27 @@
+/* WP Needs List admin. */
+.wpnl-wrap .wpnl-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0; }
+.wpnl-wrap .wpnl-export { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.wpnl-wrap .wpnl-count { color: #646970; }
+.wpnl-wrap .wpnl-section { background: #fff; border: 1px solid #dcdcde; padding: 4px 20px 16px; border-radius: 4px; max-width: 960px; }
+.wpnl-wrap .wpnl-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.wpnl-wrap .wpnl-actions form, .wpnl-wrap td form { margin: 0; display: inline; }
+.wpnl-wrap .wpnl-col-img img { width: 40px; height: 40px; object-fit: cover; border-radius: 3px; }
+.wpnl-wrap .wpnl-scroll { overflow-x: auto; }
+.wpnl-wrap .required { color: #d63638; }
+.wpnl-status { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #dcfce7; color: #14532d; }
+.wpnl-status-closed { background: #f0f0f1; color: #50575e; }
+.wpnl-disclaimer { background: #fff8e5; border: 1px solid #dba617; border-left-width: 4px; padding: 4px 16px; margin: 12px 0 20px; max-width: 960px; }
+.wpnl-danger { border-left: 4px solid #d63638; background: #fcf0f1; padding: 4px 12px; margin-top: 8px; max-width: 720px; }
+.wpnl-health { background: #fff; border: 1px solid #dcdcde; border-left-width: 4px; padding: 4px 16px 12px; margin: 0 0 20px; max-width: 960px; }
+.wpnl-health-good { border-left-color: #00a32a; }
+.wpnl-health-warn { border-left-color: #dba617; }
+.wpnl-health-bad { border-left-color: #d63638; }
+.wpnl-health-table th { width: 220px; }
+.wpnl-health-col-status { width: 80px; }
+.wpnl-health-pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+.wpnl-health-ok { background: #dcfce7; color: #14532d; }
+.wpnl-health-info { background: #e0f2fe; color: #0c4a6e; }
+.wpnl-health-warning { background: #fef3c7; color: #78350f; }
+.wpnl-health-error { background: #fee2e2; color: #7f1d1d; }
+.wpnl-health-items { margin: 4px 0 0 16px; list-style: disc; }
+.wpnl-health-form { margin-top: 12px; }

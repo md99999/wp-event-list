@@ -1,0 +1,15 @@
+# Only the static CSS files are served from this folder.
+Options -Indexes -ExecCGI
+<IfModule mod_authz_core.c>
+	Require all denied
+	<FilesMatch "\.(?i:css)$">
+		Require all granted
+	</FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+	Order deny,allow
+	Deny from all
+	<FilesMatch "\.(?i:css)$">
+		Allow from all
+	</FilesMatch>
+</IfModule>
