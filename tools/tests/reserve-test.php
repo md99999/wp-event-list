@@ -161,16 +161,103 @@ wpel_check( is_wp_error( $res ), 'admin cannot set a negative quantity needed' )
 $res = WPEL_Data::save_item( $item, array( 'event_id' => (string) $ev, 'name' => 'Rolls', 'qty_needed' => '6', 'image_url' => '' ) );
 wpel_check( $item === $res && 6 === (int) $db()->t['items'][ $item ]->qty_needed, 'admin can set needed equal to what is reserved' );
 
-/* ------------------------------------------------- Campaign image URL. */
+/* ------------------------------------- Campaign save: URLs and dates. */
+// A campaign is stored as an event row: name, date and time, place, image,
+// Event Details link, optional sign-ups open / close.
+$camp = function ( array $over = array() ) {
+	return array_merge(
+		array(
+			'title'       => 'Angel Tree',
+			'event_start' => '2026-12-20T17:00',
+			'location'    => 'Fellowship Hall',
+			'image_url'   => '',
+			'info_url'    => '',
+			'signup_open' => '',
+			'signup_close' => '',
+			'status'      => 'open',
+		),
+		$over
+	);
+};
 wpel_reset();
-$c = WPEL_Data::save_campaign( 0, array( 'name' => 'Angel Tree', 'image_url' => 'https://example.org/brochure.jpg', 'is_active' => '1' ) );
-wpel_check( 1 === $c && 'https://example.org/brochure.jpg' === $db()->t['campaigns'][1]->image_url, 'campaign saves an https brochure image' );
-foreach ( array( 'javascript:alert(1)', 'http://example.org/b.jpg', 'https://example.org/b.jpg" onerror="x', 'data:image/png;base64,AAAA' ) as $bad ) {
-	$r = WPEL_Data::save_campaign( 0, array( 'name' => 'Bad', 'image_url' => $bad ) );
-	wpel_check( is_wp_error( $r ) && 1 === count( $db()->t['campaigns'] ), 'campaign refuses image URL: ' . $bad );
+$c = WPEL_Data::save_event( 0, $camp( array( 'image_url' => 'https://example.org/brochure.jpg', 'info_url' => 'https://example.org/angel-tree.pdf' ) ) );
+$row = is_int( $c ) ? $db()->t['events'][ $c ] : null;
+wpel_check( 1 === $c && 'https://example.org/brochure.jpg' === $row->image_url && 'https://example.org/angel-tree.pdf' === $row->info_url, 'campaign saves an https image and Event Details link' );
+wpel_check( $row && 'Fellowship Hall' === $row->location && '2026-12-20 17:00:00' === $row->event_start, 'campaign saves its place and event date and time' );
+wpel_check( $row && null === $row->signup_open && null === $row->signup_close, 'blank sign-up open / close are stored as NULL (no limit)' );
+foreach ( array( 'javascript:alert(1)', 'http://example.org/b.pdf', 'https://example.org/b.pdf" onclick="x', 'data:text/html,<script>x</script>', 'https://u:p@example.org/b.pdf' ) as $bad ) {
+	$r = WPEL_Data::save_event( 0, $camp( array( 'info_url' => $bad ) ) );
+	wpel_check( is_wp_error( $r ) && 1 === count( $db()->t['events'] ), 'campaign refuses Event Details URL: ' . $bad );
+	$r = WPEL_Data::save_event( 0, $camp( array( 'image_url' => $bad ) ) );
+	wpel_check( is_wp_error( $r ) && 1 === count( $db()->t['events'] ), 'campaign refuses image URL: ' . $bad );
 }
-$r = WPEL_Data::save_campaign( 0, array( 'name' => 'No image', 'image_url' => '' ) );
-wpel_check( 2 === $r && '' === $db()->t['campaigns'][2]->image_url, 'campaign image is optional' );
+$r = WPEL_Data::save_event( 0, $camp( array( 'info_url' => array( 'https://example.org/a.pdf' ) ) ) );
+wpel_check( is_wp_error( $r ), 'campaign refuses an Event Details URL sent as an array' );
+
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => '2026-12-05T09:00', 'signup_close' => '2026-12-15T21:00' ) ) );
+wpel_check( 2 === $r && '2026-12-05 09:00:00' === $db()->t['events'][2]->signup_open && '2026-12-15 21:00:00' === $db()->t['events'][2]->signup_close, 'campaign saves sign-ups open and close' );
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => '2026-12-15T21:00', 'signup_close' => '2026-12-05T09:00' ) ) );
+wpel_check( is_wp_error( $r ) && 2 === count( $db()->t['events'] ), 'campaign refuses sign-ups that open after they close' );
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => '2026-12-05T09:00', 'signup_close' => '2026-12-05T09:00' ) ) );
+wpel_check( is_wp_error( $r ), 'campaign refuses sign-ups that open and close at the same moment' );
+foreach ( array( '2026-02-30T10:00', '2026-12-05T25:00', 'tomorrow', '2026-12-05', '2026-12-05T09:00:00Z', '2026-12-05T09:00<script>', '1999-12-31T23:59', "2026-12-05T09:00\n" ) as $bad ) {
+	$r1 = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => $bad ) ) );
+	$r2 = WPEL_Data::save_event( 0, $camp( array( 'signup_close' => $bad ) ) );
+	wpel_check( is_wp_error( $r1 ) && is_wp_error( $r2 ) && 2 === count( $db()->t['events'] ), 'campaign refuses sign-up date ' . addcslashes( $bad, "\0..\37" ) );
+}
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => array( '2026-12-05T09:00' ) ) ) );
+wpel_check( is_wp_error( $r ), 'campaign refuses a sign-up date sent as an array' );
+$r = WPEL_Data::save_event( 0, $camp( array( 'location' => str_repeat( 'x', 151 ) ) ) );
+wpel_check( 3 === $r && 150 === strlen( $db()->t['events'][3]->location ), 'admin place is capped at 150 characters' );
+$r = WPEL_Data::save_event( 0, $camp( array( 'location' => 'Hall <script>alert(1)</script>' ) ) );
+wpel_check( is_int( $r ) && false === strpos( $db()->t['events'][ $r ]->location, '<' ), 'admin place has markup stripped' );
+
+/* ------------------------------------ Sign-up window (site time zone). */
+// The test clock is 2026-12-03 10:00:00 (current_time('mysql') = site time).
+$now = $GLOBALS['wpel_t']['now'];
+$w   = function ( $open, $close, $status = 'open' ) {
+	return WPEL_Data::window( (object) array( 'status' => $status, 'signup_open' => $open, 'signup_close' => $close ) );
+};
+wpel_check( 'open' === $w( null, null ), 'window: no limits is open' );
+wpel_check( 'not_yet' === $w( '2026-12-03 10:00:01', null ), 'window: one second before opening is not yet open' );
+wpel_check( 'open' === $w( '2026-12-03 10:00:00', null ), 'window: the exact opening second is open' );
+wpel_check( 'open' === $w( null, '2026-12-03 10:00:01' ), 'window: one second before closing is open' );
+wpel_check( 'closed' === $w( null, '2026-12-03 10:00:00' ), 'window: the exact closing second is closed' );
+wpel_check( 'closed' === $w( null, '2026-12-03 09:59:59' ), 'window: one second after closing is closed' );
+wpel_check( 'closed' === $w( null, null, 'closed' ), 'window: status Closed is closed whatever the times' );
+wpel_check( 'closed' === $w( '2026-12-04 00:00:00', '2026-12-01 00:00:00' ), 'window: a corrupt row (closes before it opens) is closed, not open' );
+wpel_check( 0 === strpos( WPEL_Data::closed_reason( (object) array( 'status' => 'open', 'signup_open' => '2026-12-05 09:00:00', 'signup_close' => null ) ), 'Sign-ups open ' ), 'not-yet message says when sign-ups open' );
+
+wpel_reset();
+$soon   = $db()->add_event( array( 'signup_open' => '2026-12-03 10:00:01' ) );
+$soon_i = $db()->add_item( $soon, 5 );
+$r      = WPEL_Reservations::reserve( $soon_i, 1, $person );
+wpel_check( is_wp_error( $r ) && 'wpel_closed' === $r->get_error_code() && 0 === $db()->reserved( $soon_i ) && 0 === $db()->reservation_count(), 'reserve one second before sign-ups open is refused and stores nothing' );
+$db()->t['events'][ $soon ]->signup_open = $now;
+$r = WPEL_Reservations::reserve( $soon_i, 1, $person );
+wpel_check( is_array( $r ) && 1 === $db()->reserved( $soon_i ), 'reserve at the exact opening second is accepted' );
+
+$late   = $db()->add_event( array( 'signup_close' => $now ) );
+$late_i = $db()->add_item( $late, 5 );
+$r      = WPEL_Reservations::reserve( $late_i, 1, $person );
+wpel_check( is_wp_error( $r ) && 0 === $db()->reserved( $late_i ), 'reserve at the exact closing second is refused' );
+$db()->t['events'][ $late ]->signup_close = '2026-12-03 09:59:59';
+$r = WPEL_Reservations::reserve( $late_i, 1, $person );
+wpel_check( is_wp_error( $r ) && 0 === $db()->reserved( $late_i ), 'reserve one second after closing is refused' );
+$db()->t['events'][ $late ]->signup_close = '2026-12-03 10:00:01';
+$r = WPEL_Reservations::reserve( $late_i, 1, $person );
+wpel_check( is_array( $r ) && 1 === $db()->reserved( $late_i ), 'reserve one second before closing is accepted' );
+
+// The database guard on its own: even if the PHP check were bypassed, the
+// conditional UPDATE does not touch an item outside the window.
+$e3 = $db()->add_event( array( 'signup_open' => '2026-12-04 00:00:00' ) );
+$i3 = $db()->add_item( $e3, 5 );
+$rows = $GLOBALS['wpdb']->query( $GLOBALS['wpdb']->prepare( 'UPDATE wp_wpel_items i INNER JOIN wp_wpel_events e ON e.id = i.event_id SET i.qty_reserved = i.qty_reserved + %d, i.updated_at = %s WHERE ...', 1, $now, $i3, $now, $now, 1 ) );
+wpel_check( 0 === $rows && 0 === $db()->reserved( $i3 ), 'atomic update refuses an item whose sign-ups have not opened' );
+$db()->t['events'][ $e3 ]->signup_open  = null;
+$db()->t['events'][ $e3 ]->signup_close = '2026-12-03 09:00:00';
+$rows = $GLOBALS['wpdb']->query( $GLOBALS['wpdb']->prepare( 'UPDATE wp_wpel_items i INNER JOIN wp_wpel_events e ON e.id = i.event_id SET i.qty_reserved = i.qty_reserved + %d, i.updated_at = %s WHERE ...', 1, $now, $i3, $now, $now, 1 ) );
+wpel_check( 0 === $rows && 0 === $db()->reserved( $i3 ), 'atomic update refuses an item whose sign-ups have closed' );
 
 /* =================================================== The public handler. */
 
@@ -315,5 +402,23 @@ wpel_submit( $item, array() );
 wpel_submit( $item, array() );
 $o = wpel_submit( $item, array() );
 wpel_check( null === $o['redirect'] && 2 === $db()->reserved( $item ), 'form: third reservation in an hour refused by the rate limit' );
+
+/* -------------------------- The form, just outside the sign-up window. */
+wpel_reset();
+$ev   = $db()->add_event( array( 'signup_close' => '2026-12-03 09:59:59' ) );
+$item = $db()->add_item( $ev, 5 );
+$o    = wpel_submit( $item, array() );
+wpel_check( null === $o['redirect'] && $o['errors'] && 0 === $db()->reserved( $item ) && 0 === $db()->reservation_count(), 'form: a submission one second after sign-ups close is refused and nothing is stored' );
+wpel_check( $o['errors'] && false !== strpos( implode( ' ', $o['errors'] ), 'closed' ), 'form: the refusal says sign-ups are closed' );
+
+$ev   = $db()->add_event( array( 'signup_open' => '2026-12-03 10:00:01' ) );
+$item = $db()->add_item( $ev, 5 );
+$o    = wpel_submit( $item, array() );
+wpel_check( null === $o['redirect'] && $o['errors'] && 0 === $db()->reserved( $item ) && 0 === $db()->reservation_count(), 'form: a submission one second before sign-ups open is refused and nothing is stored' );
+wpel_check( $o['errors'] && false !== strpos( implode( ' ', $o['errors'] ), 'Sign-ups open' ), 'form: the refusal says when sign-ups open' );
+
+$db()->t['events'][ $ev ]->signup_open = '2026-12-03 10:00:00';
+$o = wpel_submit( $item, array( 'wpel_qty' => '2' ) );
+wpel_check( null !== $o['redirect'] && 2 === $db()->reserved( $item ), 'form: a submission at the opening second is accepted' );
 
 wpel_done();

@@ -1,6 +1,6 @@
 <?php
 /**
- * Event list: each open event with its numbered items. Every value is escaped here.
+ * Campaign list: each open campaign (date, time, place, details) with its numbered items. Every value is escaped here.
  *
  * Variables: $wpel_events (rows), $wpel_page (this page's URL), $wpel_may (may reserve).
  *
@@ -20,44 +20,39 @@ if ( ! $wpel_events ) :
 	return;
 endif;
 
-$wpel_shown = array(); // Campaign image and description are shown once per page, above its first event.
-
 foreach ( $wpel_events as $wpel_ev ) :
-	$wpel_items = WPEL_Data::items( $wpel_ev->id );
-	$wpel_left  = 0;
+	$wpel_window = WPEL_Data::window( $wpel_ev );
+	$wpel_items  = 'open' === $wpel_window ? WPEL_Data::items( $wpel_ev->id ) : array();
+	$wpel_left   = 0;
 	foreach ( $wpel_items as $wpel_it ) {
 		$wpel_left += WPEL_Data::remaining( $wpel_it );
 	}
 	?>
 	<section class="wpel-event" aria-labelledby="wpel-event-<?php echo esc_attr( (int) $wpel_ev->id ); ?>">
-		<?php if ( ! empty( $wpel_ev->campaign_name ) ) : ?>
-			<p class="wpel-campaign"><?php echo esc_html( $wpel_ev->campaign_name ); ?></p>
-			<?php
-			$wpel_cid = (int) $wpel_ev->campaign_id;
-			if ( ! isset( $wpel_shown[ $wpel_cid ] ) ) :
-				$wpel_shown[ $wpel_cid ] = true;
-				?>
-				<?php if ( '' !== (string) $wpel_ev->campaign_image ) : ?>
-					<p class="wpel-campaign-image">
-						<a href="<?php echo esc_url( $wpel_ev->campaign_image, array( 'https' ) ); ?>" target="_blank" rel="noopener noreferrer">
-							<img src="<?php echo esc_url( $wpel_ev->campaign_image, array( 'https' ) ); ?>" alt="<?php echo esc_attr( $wpel_ev->campaign_name ); ?>" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-							<span class="screen-reader-text"><?php esc_html_e( '(opens the full image in a new tab)', 'wp-event-list' ); ?></span>
-						</a>
-					</p>
-				<?php endif; ?>
-				<?php if ( '' !== (string) $wpel_ev->campaign_description ) : ?>
-					<p class="wpel-campaign-desc"><?php echo esc_html( $wpel_ev->campaign_description ); ?></p>
-				<?php endif; ?>
-			<?php endif; ?>
+		<?php if ( '' !== (string) $wpel_ev->image_url ) : ?>
+			<p class="wpel-campaign-image">
+				<a href="<?php echo esc_url( $wpel_ev->image_url, array( 'https' ) ); ?>" target="_blank" rel="noopener noreferrer">
+					<img src="<?php echo esc_url( $wpel_ev->image_url, array( 'https' ) ); ?>" alt="<?php echo esc_attr( $wpel_ev->title ); ?>" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+					<span class="screen-reader-text"><?php esc_html_e( '(opens the full image in a new tab)', 'wp-event-list' ); ?></span>
+				</a>
+			</p>
 		<?php endif; ?>
 		<h2 id="wpel-event-<?php echo esc_attr( (int) $wpel_ev->id ); ?>" class="wpel-event-title"><?php echo esc_html( $wpel_ev->title ); ?></h2>
 		<p class="wpel-when">
-			<?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_ev->event_start ) ); ?>
+			<span class="wpel-when-date"><?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_ev->event_start ) ); ?></span>
 			<?php if ( '' !== (string) $wpel_ev->location ) : ?>
-				&middot; <?php echo esc_html( $wpel_ev->location ); ?>
+				&middot; <span class="wpel-when-place"><?php echo esc_html( $wpel_ev->location ); ?></span>
 			<?php endif; ?>
 		</p>
-		<?php if ( ! empty( $wpel_ev->signup_close ) ) : ?>
+		<?php if ( '' !== (string) $wpel_ev->description ) : ?>
+			<div class="wpel-desc"><?php echo wp_kses_post( wpautop( esc_html( $wpel_ev->description ) ) ); ?></div>
+		<?php endif; ?>
+		<?php if ( '' !== (string) $wpel_ev->info_url ) : ?>
+			<p class="wpel-details">
+				<a href="<?php echo esc_url( $wpel_ev->info_url, array( 'https' ) ); ?>" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><?php esc_html_e( 'Event Details', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'wp-event-list' ); ?></span></a>
+			</p>
+		<?php endif; ?>
+		<?php if ( 'open' === $wpel_window && ! empty( $wpel_ev->signup_close ) ) : ?>
 			<p class="wpel-close">
 				<?php
 				/* translators: %s: date and time */
@@ -65,11 +60,10 @@ foreach ( $wpel_events as $wpel_ev ) :
 				?>
 			</p>
 		<?php endif; ?>
-		<?php if ( '' !== (string) $wpel_ev->description ) : ?>
-			<div class="wpel-desc"><?php echo wp_kses_post( wpautop( esc_html( $wpel_ev->description ) ) ); ?></div>
-		<?php endif; ?>
 
-		<?php if ( $wpel_left < 1 ) : ?>
+		<?php if ( 'open' !== $wpel_window ) : ?>
+			<div class="wpel-empty wpel-window" role="status"><?php echo esc_html( WPEL_Data::closed_reason( $wpel_ev ) ); ?></div>
+		<?php elseif ( $wpel_left < 1 ) : ?>
 			<div class="wpel-empty" role="status"><?php echo esc_html( $wpel_empty_msg ); ?></div>
 		<?php else : ?>
 			<?php if ( ! $wpel_may ) : ?>

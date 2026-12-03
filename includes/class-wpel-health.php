@@ -52,13 +52,13 @@ class WPEL_Health {
 	const MANIFEST = array(
 		'.htaccess', 'LICENSE', 'README.md', 'SECURITY.md', 'admin/', 'admin/.htaccess',
 		'admin/class-wpel-admin.php', 'admin/index.php', 'admin/views/', 'admin/views/.htaccess',
-		'admin/views/campaigns.php', 'admin/views/events.php', 'admin/views/index.php',
+		'admin/views/events.php', 'admin/views/index.php',
 		'admin/views/partials/', 'admin/views/partials/.htaccess', 'admin/views/partials/health.php',
 		'admin/views/partials/index.php', 'admin/views/reservations.php', 'admin/views/settings.php',
 		'assets/', 'assets/.htaccess', 'assets/admin.css', 'assets/index.php', 'assets/public.css',
 		'includes/', 'includes/.htaccess', 'includes/class-wpel-audit.php',
 		'includes/class-wpel-data.php', 'includes/class-wpel-db.php', 'includes/class-wpel-health.php',
-		'includes/class-wpel-input.php', 'includes/class-wpel-privacy.php',
+		'includes/class-wpel-input.php', 'includes/class-wpel-pages.php', 'includes/class-wpel-privacy.php',
 		'includes/class-wpel-qty.php', 'includes/class-wpel-reservations.php',
 		'includes/class-wpel-settings.php', 'includes/class-wpel-util.php', 'includes/index.php',
 		'index.php', 'public/', 'public/.htaccess', 'public/class-wpel-public.php', 'public/index.php',
@@ -349,7 +349,7 @@ class WPEL_Health {
 		if ( $engines ) {
 			return self::row( $label, 'warning', __( 'These tables do not use InnoDB, so reservations cannot run in transactions or lock rows, and two people could take the last item at the same moment. Ask your host to convert them to InnoDB.', 'wp-event-list' ), $engines );
 		}
-		return self::row( $label, 'ok', __( 'All five plugin tables exist and use InnoDB.', 'wp-event-list' ) );
+		return self::row( $label, 'ok', __( 'All four plugin tables exist and use InnoDB.', 'wp-event-list' ) );
 	}
 
 	private static function check_db_version() {

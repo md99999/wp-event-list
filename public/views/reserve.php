@@ -3,8 +3,8 @@
  * Reservation form for one item. Every value is escaped here.
  *
  * Variables: $wpel_item, $wpel_event, $wpel_state (null or [ item_id, errors, values ]),
- * $wpel_back (list URL), $wpel_open (sign-ups open), $wpel_limit (most one reservation
- * may take now), $wpel_may (visitor may reserve).
+ * $wpel_back (list URL), $wpel_open (sign-ups open), $wpel_reason (why not, or ''),
+ * $wpel_limit (most one reservation may take now), $wpel_may (visitor may reserve).
  *
  * @package WPEventList
  */
@@ -27,10 +27,11 @@ $wpel_req_p  = (bool) WPEL_Settings::get( 'require_phone' );
 
 	<h2><?php esc_html_e( 'Reserve an item', 'wp-event-list' ); ?></h2>
 	<div class="wpel-panel">
-		<?php if ( ! empty( $wpel_event->campaign_name ) ) : ?>
-			<p class="wpel-campaign"><?php echo esc_html( $wpel_event->campaign_name ); ?></p>
-		<?php endif; ?>
-		<p><strong><?php echo esc_html( $wpel_event->title ); ?></strong> &middot; <?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_event->event_start ) ); ?></p>
+		<p><strong><?php echo esc_html( $wpel_event->title ); ?></strong> &middot; <?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_event->event_start ) ); ?>
+			<?php if ( '' !== (string) $wpel_event->location ) : ?>
+				&middot; <?php echo esc_html( $wpel_event->location ); ?>
+			<?php endif; ?>
+		</p>
 		<div class="wpel-reserve-item">
 			<?php if ( '' !== (string) $wpel_item->image_url ) : ?>
 				<img src="<?php echo esc_url( $wpel_item->image_url, array( 'https' ) ); ?>" alt="" width="96" height="96" loading="lazy" decoding="async" referrerpolicy="no-referrer">
@@ -62,7 +63,7 @@ $wpel_req_p  = (bool) WPEL_Settings::get( 'require_phone' );
 	<?php endif; ?>
 
 	<?php if ( ! $wpel_open ) : ?>
-		<div class="wpel-empty" role="status"><?php esc_html_e( 'Sign-ups for this event are closed.', 'wp-event-list' ); ?></div>
+		<div class="wpel-empty" role="status"><?php echo esc_html( $wpel_reason ); ?></div>
 	<?php elseif ( $wpel_limit < 1 ) : ?>
 		<div class="wpel-empty" role="status"><?php esc_html_e( 'This item is All Reserved. Thank you!', 'wp-event-list' ); ?></div>
 	<?php elseif ( ! $wpel_may ) : ?>

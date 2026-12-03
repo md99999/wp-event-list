@@ -112,6 +112,39 @@ foreach (
 }
 wpel_check( null === WPEL_Util::image_url( array( 'https://example.org/a.jpg' ) ), 'image URL as array refused' );
 
+/* ------------------------------------------ Event Details (info) URLs. */
+wpel_check( 'https://example.org/files/angel-tree.pdf' === WPEL_Util::info_url( 'https://example.org/files/angel-tree.pdf' ), 'https PDF Event Details link accepted' );
+wpel_check( 'https://example.org/events/supper?year=2026#map' === WPEL_Util::info_url( 'https://example.org/events/supper?year=2026#map' ), 'https page with query and fragment accepted' );
+wpel_check( '' === WPEL_Util::info_url( '' ) && '' === WPEL_Util::info_url( '   ' ), 'blank Event Details link allowed' );
+foreach (
+	array(
+		'http://example.org/a.pdf',
+		'javascript:alert(1)',
+		'JaVaScRiPt:alert(1)',
+		' javascript:alert(1)',
+		'data:text/html;base64,PHNjcmlwdD4=',
+		'vbscript:msgbox(1)',
+		'//evil.example/a.pdf',
+		'https://user:pass@example.org/a.pdf',
+		'https://example.org/a.pdf" onclick="alert(1)',
+		"https://example.org/a.pdf'><script>alert(1)</script>",
+		'https://example.org/a.pdf`',
+		'https://example.org/a\\\\b.pdf', // Arrives slashed, as WordPress delivers POST data.
+		"https://example.org/a.pdf\nSet-Cookie: x=1",
+		"https://example.org/a.pdf\0",
+		'https://example.org/a b.pdf',
+		'https:///a.pdf',
+		'file:///etc/passwd',
+		'../../wp-config.php',
+		'/wp-admin/',
+		'https://example.org/' . str_repeat( 'a', 2100 ),
+	) as $bad
+) {
+	wpel_check( null === WPEL_Util::info_url( $bad ), 'Event Details URL refused: ' . addcslashes( substr( $bad, 0, 60 ), "\0..\37" ) );
+}
+wpel_check( null === WPEL_Util::info_url( array( 'https://example.org/a.pdf' ) ), 'Event Details URL as array refused' );
+wpel_check( null === WPEL_Util::info_url( null ) && null === WPEL_Util::info_url( 5 ), 'Event Details URL as null or number refused' );
+
 /* ---------------------------------------------------------- Ids, dates. */
 wpel_check( 12 === WPEL_Util::id( '12' ), 'id accepted' );
 foreach ( array( '-1', '0x1', '1e3', '12abc', ' 12', '1.0', '', '99999999999999999999' ) as $bad ) {

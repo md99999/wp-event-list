@@ -46,8 +46,9 @@ class WPEL_Reservations {
 		}
 		$item  = WPEL_Data::item( $item_id );
 		$event = $item ? WPEL_Data::event( $item->event_id ) : null;
-		if ( ! $item || ! WPEL_Data::event_open( $event ) ) {
-			return new WP_Error( 'wpel_closed', __( 'Sign-ups for this item are closed.', 'wp-event-list' ) );
+		$reason = $item ? WPEL_Data::closed_reason( $event ) : __( 'Sign-ups for this item are closed.', 'wp-event-list' );
+		if ( '' !== $reason ) {
+			return new WP_Error( 'wpel_closed', $reason );
 		}
 		if ( $qty > WPEL_Data::per_max( $event ) ) {
 			return new WP_Error( 'wpel_qty', __( 'That quantity is more than one reservation may take.', 'wp-event-list' ) );
@@ -65,11 +66,13 @@ class WPEL_Reservations {
 				SET i.qty_reserved = i.qty_reserved + %d, i.updated_at = %s
 				WHERE i.id = %d
 				  AND e.status = 'open'
+				  AND ( e.signup_open IS NULL OR e.signup_open <= %s )
 				  AND ( e.signup_close IS NULL OR e.signup_close > %s )
 				  AND i.qty_reserved + %d <= i.qty_needed",
 				$qty,
 				$now,
 				$item_id,
+				$now,
 				$now,
 				$qty
 			)
@@ -81,6 +84,11 @@ class WPEL_Reservations {
 			$left  = WPEL_Data::remaining( $fresh );
 			if ( false === $rows ) {
 				return new WP_Error( 'wpel_db', __( 'Your reservation could not be saved. Please try again.', 'wp-event-list' ) );
+			}
+			// Sign-ups may have closed between the check above and the update.
+			$reason = WPEL_Data::closed_reason( WPEL_Data::event( $item->event_id ) );
+			if ( '' !== $reason ) {
+				return new WP_Error( 'wpel_closed', $reason );
 			}
 			if ( $left < 1 ) {
 				return new WP_Error( 'wpel_taken', __( 'Sorry, someone has just reserved the last of this item.', 'wp-event-list' ) );
@@ -168,20 +176,15 @@ class WPEL_Reservations {
 	/**
 	 * Report rows.
 	 *
-	 * @param array $f campaign_id, event_id (ints), status ('' | active | cancelled), search (string).
+	 * @param array $f event_id (campaign, int), status ('' | active | cancelled), search (string).
 	 */
 	public static function report( array $f ) {
 		global $wpdb;
 		$r     = WPEL_DB::table( 'reservations' );
 		$i     = WPEL_DB::table( 'items' );
 		$e     = WPEL_DB::table( 'events' );
-		$c     = WPEL_DB::table( 'campaigns' );
 		$where = array( '1=1' );
 		$args  = array();
-		if ( ! empty( $f['campaign_id'] ) ) {
-			$where[] = 'e.campaign_id = %d';
-			$args[]  = (int) $f['campaign_id'];
-		}
 		if ( ! empty( $f['event_id'] ) ) {
 			$where[] = 'r.event_id = %d';
 			$args[]  = (int) $f['event_id'];
@@ -196,8 +199,8 @@ class WPEL_Reservations {
 			array_push( $args, $like, $like, $like, $like, $like );
 		}
 		$args[] = self::REPORT_LIMIT;
-		$sql    = "SELECT r.*, i.name AS item_name, e.title AS event_title, e.event_start, c.name AS campaign_name
-			FROM $r r LEFT JOIN $i i ON i.id = r.item_id LEFT JOIN $e e ON e.id = r.event_id LEFT JOIN $c c ON c.id = e.campaign_id
+		$sql    = "SELECT r.*, i.name AS item_name, e.title AS event_title, e.event_start, e.location
+			FROM $r r LEFT JOIN $i i ON i.id = r.item_id LEFT JOIN $e e ON e.id = r.event_id
 			WHERE " . implode( ' AND ', $where ) . ' ORDER BY r.created_at DESC, r.id DESC LIMIT %d';
 		return $wpdb->get_results( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed fragments with placeholders.
 	}
@@ -205,10 +208,9 @@ class WPEL_Reservations {
 	/** Report filters from the request, validated. */
 	public static function filters_from( array $src ) {
 		return array(
-			'campaign_id' => WPEL_Util::id( isset( $src['campaign_id'] ) ? $src['campaign_id'] : '' ),
-			'event_id'    => WPEL_Util::id( isset( $src['event_id'] ) ? $src['event_id'] : '' ),
-			'status'      => WPEL_Util::enum( isset( $src['status'] ) ? $src['status'] : '', self::STATUSES, '' ),
-			'search'      => WPEL_Util::text( isset( $src['s'] ) ? $src['s'] : '', 100 ),
+			'event_id' => WPEL_Util::id( isset( $src['event_id'] ) ? $src['event_id'] : '' ),
+			'status'   => WPEL_Util::enum( isset( $src['status'] ) ? $src['status'] : '', self::STATUSES, '' ),
+			'search'   => WPEL_Util::text( isset( $src['s'] ) ? $src['s'] : '', 100 ),
 		);
 	}
 
@@ -221,9 +223,9 @@ class WPEL_Reservations {
 		header( 'Content-Disposition: attachment; filename="event-list-reservations-' . gmdate( 'Y-m-d' ) . '.csv"' );
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- UTF-8 BOM so Excel reads accents.
-		fputcsv( $out, array( 'Reserved at', 'Campaign', 'Event', 'Event date', 'Item', 'Quantity', 'Name', 'Email', 'Phone', 'Confirmation', 'Status' ) );
+		fputcsv( $out, array( 'Reserved at', 'Campaign', 'Event date', 'Place', 'Item', 'Quantity', 'Name', 'Email', 'Phone', 'Confirmation', 'Status' ) );
 		foreach ( $rows as $row ) {
-			$cells = array( $row->created_at, $row->campaign_name, $row->event_title, $row->event_start, $row->item_name, (int) $row->qty, $row->name, $row->email, $row->phone, $row->confirmation, $row->status );
+			$cells = array( $row->created_at, $row->event_title, $row->event_start, $row->location, $row->item_name, (int) $row->qty, $row->name, $row->email, $row->phone, $row->confirmation, $row->status );
 			fputcsv( $out, array_map( array( 'WPEL_Util', 'csv_safe' ), array_map( 'strval', $cells ) ) );
 		}
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose

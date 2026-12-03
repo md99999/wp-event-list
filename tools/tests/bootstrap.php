@@ -161,6 +161,9 @@ function update_option( $key, $value ) {
 	$GLOBALS['wpel_t']['options'][ $key ] = $value;
 	return true;
 }
+function date_i18n( $format, $ts ) {
+	return gmdate( '' !== trim( (string) $format ) ? $format : 'Y-m-d H:i', $ts );
+}
 function current_time( $type ) {
 	return $GLOBALS['wpel_t']['now'];
 }
@@ -219,7 +222,7 @@ function is_wp_error( $v ) {
 /* ---------------------------------------------------------- In-memory DB. */
 
 /**
- * Fake $wpdb. Holds campaigns, events, items and reservations as arrays and
+ * Fake $wpdb. Holds events (campaigns), items and reservations as arrays and
  * runs the plugin's statements by matching their SQL templates, applying the
  * same WHERE conditions MySQL would. A template it does not recognise throws,
  * so a changed query cannot pass silently.
@@ -229,7 +232,6 @@ class WPEL_Test_WPDB {
 	public $insert_id = 0;
 	public $last_error = '';
 	public $t          = array(
-		'campaigns'    => array(),
 		'events'       => array(),
 		'items'        => array(),
 		'reservations' => array(),
@@ -277,10 +279,13 @@ class WPEL_Test_WPDB {
 
 		// Reserve: the conditional increment.
 		if ( false !== strpos( $sql, 'SET i.qty_reserved = i.qty_reserved + %d' ) ) {
-			list( $qty, $now, $id, $now2, $qty2 ) = $a;
+			list( $qty, $now, $id, $now_open, $now_close, $qty2 ) = $a;
 			$i = isset( $this->t['items'][ $id ] ) ? $this->t['items'][ $id ] : null;
 			$e = $i && isset( $this->t['events'][ $i->event_id ] ) ? $this->t['events'][ $i->event_id ] : null;
-			if ( ! $i || ! $e || 'open' !== $e->status || ( null !== $e->signup_close && ! ( $e->signup_close > $now2 ) ) ) {
+			// MySQL: a comparison with NULL is never true, hence the explicit IS NULL arms.
+			if ( ! $i || ! $e || 'open' !== $e->status
+				|| ( null !== $e->signup_open && ! ( $e->signup_open <= $now_open ) )
+				|| ( null !== $e->signup_close && ! ( $e->signup_close > $now_close ) ) ) {
 				return 0;
 			}
 			// MySQL evaluates qty_reserved + %d <= qty_needed on unsigned ints.
@@ -327,6 +332,14 @@ class WPEL_Test_WPDB {
 			$i->sort_order  = $sort;
 			return 1;
 		}
+		// Campaign save: blank optional date-times written as NULL.
+		if ( preg_match( '/^UPDATE wp_wpel_events SET (signup_open|signup_close) = NULL WHERE id = %d$/', $sql, $mm ) ) {
+			if ( ! isset( $this->t['events'][ $a[0] ] ) ) {
+				return 0;
+			}
+			$this->t['events'][ $a[0] ]->{$mm[1]} = null;
+			return 1;
+		}
 		throw new LogicException( 'Unknown statement: ' . $sql );
 	}
 	public function get_row( $q ) {
@@ -335,16 +348,8 @@ class WPEL_Test_WPDB {
 		if ( preg_match( '/^SELECT \* FROM wp_wpel_items WHERE id = %d$/', $sql ) ) {
 			return isset( $this->t['items'][ $a[0] ] ) ? clone $this->t['items'][ $a[0] ] : null;
 		}
-		if ( preg_match( '/^SELECT \* FROM wp_wpel_campaigns WHERE id = %d$/', $sql ) ) {
-			return isset( $this->t['campaigns'][ $a[0] ] ) ? clone $this->t['campaigns'][ $a[0] ] : null;
-		}
-		if ( 0 === strpos( $sql, 'SELECT e.*, c.name AS campaign_name FROM wp_wpel_events e' ) ) {
-			if ( ! isset( $this->t['events'][ $a[0] ] ) ) {
-				return null;
-			}
-			$e                = clone $this->t['events'][ $a[0] ];
-			$e->campaign_name = ( $e->campaign_id && isset( $this->t['campaigns'][ $e->campaign_id ] ) ) ? $this->t['campaigns'][ $e->campaign_id ]->name : null;
-			return $e;
+		if ( preg_match( '/^SELECT \* FROM wp_wpel_events WHERE id = %d$/', $sql ) ) {
+			return isset( $this->t['events'][ $a[0] ] ) ? clone $this->t['events'][ $a[0] ] : null;
 		}
 		if ( 0 === strpos( $sql, 'SELECT id, item_id, qty, status FROM wp_wpel_reservations WHERE id = %d FOR UPDATE' ) ) {
 			return isset( $this->t['reservations'][ $a[0] ] ) ? clone $this->t['reservations'][ $a[0] ] : null;
@@ -377,12 +382,14 @@ class WPEL_Test_WPDB {
 		$this->t['events'][ $id ] = (object) array_merge(
 			array(
 				'id'                  => $id,
-				'campaign_id'         => null,
 				'title'               => 'Covered Dish Supper',
 				'description'         => '',
 				'location'            => '',
 				'event_start'         => '2026-12-20 17:00:00',
+				'signup_open'         => null,
 				'signup_close'        => null,
+				'image_url'           => '',
+				'info_url'            => '',
 				'max_per_reservation' => 0,
 				'status'              => 'open',
 			),

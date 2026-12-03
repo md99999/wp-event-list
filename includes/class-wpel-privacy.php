@@ -56,7 +56,7 @@ class WPEL_Privacy {
 				'group_label' => __( 'Event List reservations', 'wp-event-list' ),
 				'item_id'     => 'wpel-reservation-' . (int) $row->id,
 				'data'        => array(
-					array( 'name' => __( 'Event', 'wp-event-list' ), 'value' => (string) $row->event_title ),
+					array( 'name' => __( 'Campaign', 'wp-event-list' ), 'value' => (string) $row->event_title ),
 					array( 'name' => __( 'Item', 'wp-event-list' ), 'value' => (string) $row->item_name ),
 					array( 'name' => __( 'Quantity', 'wp-event-list' ), 'value' => (string) (int) $row->qty ),
 					array( 'name' => __( 'Name', 'wp-event-list' ), 'value' => (string) $row->name ),
@@ -113,7 +113,7 @@ class WPEL_Privacy {
 		}
 		wp_add_privacy_policy_content(
 			__( 'WP Event List', 'wp-event-list' ),
-			wp_kses_post( '<p>' . __( 'When you reserve an item on a event list, we store the name, email address and phone number you enter, the item and quantity, and the time, so the organisers can contact you about it. Only site staff can see these details. They are kept until an administrator removes them, and you can ask for a copy or for them to be erased.', 'wp-event-list' ) . '</p>' )
+			wp_kses_post( '<p>' . __( 'When you reserve an item on an event list, we store the name, email address and phone number you enter, the item and quantity, and the time, so the organisers can contact you about it. Only site staff can see these details. They are kept until an administrator removes them, and you can ask for a copy or for them to be erased.', 'wp-event-list' ) . '</p>' )
 		);
 	}
 }

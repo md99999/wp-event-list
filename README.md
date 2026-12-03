@@ -1,6 +1,6 @@
 # WP Event List
 
-A WordPress plugin for event sign-up lists, like an Angel Tree or a covered dish supper. Staff list the items an event needs and how many of each; visitors reserve what they will bring with their name and contact details, and the list counts down until everything is accounted for.
+A WordPress plugin for event sign-up lists, like an Angel Tree or a covered dish supper. Staff set up each campaign (the event itself: name, date and time, place) and list the items it needs and how many of each; visitors reserve what they will bring with their name and contact details, and the list counts down until everything is accounted for.
 
 ## Disclaimer: install and run at your own risk
 
@@ -14,13 +14,14 @@ The plugin stores the names, email addresses and phone numbers people enter. You
 
 ## Features
 
-- **Campaigns** group events under one label, such as *Angel Tree* or *Covered Dish Supper*, with an optional description and an optional https **image** (for example the campaign brochure or flyer), shown with the campaign name above its events and opening full size when clicked. Several campaigns and events can run at once. Unticking a campaign's *Active* box hides all of its events.
-- **Events** have a name, campaign, date and time, optional location and description, an optional *Sign-ups close* time, an optional per-event *Maximum per reservation*, and an Open / Closed status.
+- **Campaigns** are the events themselves, such as *Angel Tree* or *Covered Dish Supper*. Each has a name, a date and time, a **place**, a description, an optional https **image** (for example the brochure or flyer, opening full size when clicked), an optional https **Event Details** link to a page or PDF (opens in a new tab), optional **Sign-ups open** and **Sign-ups close** times in the site time zone, an optional *Maximum per reservation*, an Open / Closed status, and its own list of items. Several campaigns can run at once.
+- **Sign-up window**: before *Sign-ups open* the campaign is listed with "Sign-ups open <date>" instead of its items, and from *Sign-ups close* it leaves the list. The server refuses a reservation outside the window, both before writing and inside the atomic database update, so a form loaded earlier cannot slip through.
+- **Event List page**: activation creates a page titled *Event List* holding `[event_list]`. *Event List > Settings* shows it with View and Edit links, and a button re-creates it if it was deleted. An existing page's content is never changed.
 - **Items** have a name, description, optional https thumbnail image URL, quantity needed (1 to 1,000,000) and display order.
-- **Public list** (shortcode `[event_list]`): a numbered table per event with **#, Item, Description, Image, Qty needed** (still needed of total) and a **Reserve** button. A fully reserved item shows a disabled **All Reserved** button. When every item of an event is reserved, or there are no open events, the list is replaced by the message set in Settings (default *"All items have been accounted for at this time. Thank you!"*).
-- **Reserve form**: the item, a quantity (1 up to what is left, and never more than the maximum per reservation), **Name**, **Email** and **Phone**, a **consent** box and **Submit**. After submitting, a **confirmation** page shows the event, item, quantity and a confirmation code.
-- **Settings** (*Event List > Settings*, administrators only): require login (Subscriber or higher) to reserve, or not; require email and/or phone; the site-wide maximum per reservation (1 to 1,000,000); reservations per visitor per hour; the all-reserved message; delete data on uninstall. Includes the disclaimer, an **Installation health** check and recent activity.
-- **Reservations Report**: filter by campaign, event, status or a search, see totals, **cancel** a reservation (its quantity becomes available again) and **download CSV**.
+- **Public list** (shortcode `[event_list]`): a numbered table per campaign, under its date, time, place, description and Event Details link, with **#, Item, Description, Image, Qty needed** (still needed of total) and a **Reserve** button. A fully reserved item shows a disabled **All Reserved** button. When every item of a campaign is reserved, or there are no open campaigns, the list is replaced by the message set in Settings (default *"All items have been accounted for at this time. Thank you!"*).
+- **Reserve form**: the item, a quantity (1 up to what is left, and never more than the maximum per reservation), **Name**, **Email** and **Phone**, a **consent** box and **Submit**. After submitting, a **confirmation** page shows the campaign, item, quantity and a confirmation code.
+- **Settings** (*Event List > Settings*, administrators only): require login (Subscriber or higher) to reserve, or not; require email and/or phone; the site-wide maximum per reservation (1 to 1,000,000); reservations per visitor per hour; the all-reserved message; delete data on uninstall. Also the Event List page and every campaign's shortcode. Includes the disclaimer, an **Installation health** check and recent activity.
+- **Reservations Report**: filter by campaign, status or a search, see totals, **cancel** a reservation (its quantity becomes available again) and **download CSV**.
 - **Privacy tools**: reservations appear in *Tools > Export Personal Data* and *Erase Personal Data* (looked up by email), and a suggested paragraph is added to the privacy policy guide.
 
 ## Requirements
@@ -36,11 +37,10 @@ The plugin stores the names, email addresses and phone numbers people enter. You
 1. *Plugins > Add New > Upload Plugin*, choose `wp-event-list-<version>.zip`, *Install Now*. (Or unzip it and upload the `wp-event-list` folder to `wp-content/plugins/`. The folder must be named exactly `wp-event-list`.)
 2. Activate **WP Event List**.
 3. Open **Event List > Settings**. Read the disclaimer, check that *Installation health* says *Nothing to fix*, press **Run web checks** once, and choose your options.
-4. **Event List > Campaigns**: add a campaign (optional).
-5. **Event List > Events & Items**: *Add Event*, save it, then add its items.
-6. Put `[event_list]` (or `[event_list event="ID"]` / `[event_list campaign="ID"]`) on a page.
+4. **Event List > Campaigns & Items**: *Add Campaign*, fill in its date, time and place, save it, then add its items.
+5. Visit the **Event List** page that activation created (link under *Settings > Event List page*) and add it to a menu. To show one campaign elsewhere, put `[event_list campaign="ID"]` on any page or post.
 
-Activation creates these tables (with your site's table prefix, normally `wp_`): `wp_wpel_campaigns`, `wp_wpel_events`, `wp_wpel_items`, `wp_wpel_reservations`, `wp_wpel_audit`. All schema SQL is in `includes/class-wpel-db.php`; the plugin ships no `.sql` files.
+Activation creates these tables (with your site's table prefix, normally `wp_`): `wp_wpel_events` (one row per campaign), `wp_wpel_items`, `wp_wpel_reservations`, `wp_wpel_audit`. A site that ran the pre-release schema, which had a separate `wp_wpel_campaigns` table, is upgraded automatically: each old event becomes a campaign named "Campaign - Event", keeps its items and reservations, and takes the old campaign's image; then the old table is dropped. All schema SQL is in `includes/class-wpel-db.php`; the plugin ships no `.sql` files.
 
 ### Building the install zip
 
@@ -60,17 +60,16 @@ When you add a file to the plugin, add it to `WPEL_Health::MANIFEST` in `include
 
 | Shortcode | Shows |
 | --- | --- |
-| `[event_list]` | Every open event (sign-ups not closed, campaign active), soonest first |
-| `[event_list campaign="3"]` | Open events of campaign 3 |
-| `[event_list event="12"]` | Only event 12 |
+| `[event_list]` | Every open campaign (status Open, sign-ups not closed), soonest first |
+| `[event_list campaign="3"]` | Only campaign 3 (`event="3"` also works) |
 
-IDs are shown on the *Events & Items* and *Campaigns* screens. Non-numeric attribute values are ignored.
+IDs and ready-made shortcodes are shown on the *Campaigns & Items* screen and in *Settings*. Non-numeric attribute values are ignored.
 
 Pages that show the form or a confirmation send `Cache-Control: no-cache` and `Referrer-Policy: no-referrer`. If you use a page cache, exclude the event list page (or at least URLs with `wpel_item` or `wpel_done`), because the form carries a nonce and a time stamp.
 
 ## Roles and permissions
 
-| Role | Maintain campaigns, events and items (`wpel_manage`) | Reservations Report, cancel, CSV (`wpel_reports`) | Settings |
+| Role | Maintain campaigns and items (`wpel_manage`) | Reservations Report, cancel, CSV (`wpel_reports`) | Settings |
 | --- | :-: | :-: | :-: |
 | Administrator | ✓ | ✓ | ✓ |
 | Editor | ✓ | ✓ | |
@@ -111,13 +110,14 @@ Email **sysop@maddogproductions.online** privately; do not open a public issue. 
 
 ### How the plugin is protected
 
-- **Quantity tampering**: the reserve quantity is accepted only as a plain string of 1 to 7 ASCII digits. Negative numbers, `+5`, `-0`, decimals, exponents (`1e3`), hex (`0x1A`), trailing text (`3abc`), appended SQL, arrays (`wpel_qty[]=`), full-width or Arabic-Indic digits, and overflow-sized numbers are **refused, never coerced**. A valid number must be at least 1 and at most the smallest of: 1,000,000, the event's or site's maximum per reservation, and what is still needed. The admin quantity and maximum fields follow the same rule (1 to 1,000,000), stored maximums are clamped again when read, and `reserve()` re-checks the bounds itself before writing.
+- **Quantity tampering**: the reserve quantity is accepted only as a plain string of 1 to 7 ASCII digits. Negative numbers, `+5`, `-0`, decimals, exponents (`1e3`), hex (`0x1A`), trailing text (`3abc`), appended SQL, arrays (`wpel_qty[]=`), full-width or Arabic-Indic digits, and overflow-sized numbers are **refused, never coerced**. A valid number must be at least 1 and at most the smallest of: 1,000,000, the campaign's or site's maximum per reservation, and what is still needed. The admin quantity and maximum fields follow the same rule (1 to 1,000,000), stored maximums are clamped again when read, and `reserve()` re-checks the bounds itself before writing.
 - **Race conditions**: a reservation is one conditional `UPDATE ... SET qty_reserved = qty_reserved + q WHERE ... AND qty_reserved + q <= qty_needed` inside a transaction with the reservation insert. InnoDB runs it atomically, so two people can never take the last item at once, and a failed insert rolls the count back. Cancelling is also transactional and conditional, so a double click returns the quantity once. Lowering an item's quantity needed below what is reserved is refused by a conditional `UPDATE` too. Verified with 40 simultaneous processes against MariaDB: exactly the available amount was reserved.
 - **SQL injection**: every query uses `$wpdb->prepare()` or `insert()/update()` with formats; table names come from a fixed whitelist; `LIKE` values go through `esc_like()`.
 - **XSS**: everything is escaped at output (`esc_html`, `esc_attr`, `esc_url`, `esc_textarea`). Names, emails and phones containing `<` or `>` are refused. Admin notices are stored server-side per user, never reflected from the URL. The confirmation page is reached by a random 32-character token, shows no email or phone, and never puts personal data in a URL.
 - **Input length and appending**: each public field has a hard limit (name 100, email 100, phone 30 characters). Over-long input is refused, not silently cut; raw values are size-checked before any regular expression runs; malformed UTF-8 and control characters are refused or removed. Emails must be valid; phones must have 7 to 15 digits with ordinary separators and an optional extension. Admin text is sanitised and capped at its column size.
 - **CSRF and access control**: every form carries a nonce bound to its action (and to the record id for edits, deletes and cancels, and to the item for reservations). Admin actions go through one dispatcher that checks POST, the nonce and the capability before any input is read. Every admin page checks its capability; views are included from a fixed list, so no request value reaches a file path (no path traversal).
-- **Image URLs**: optional, https only, with a host, no credentials, no spaces or quotes, at most 2,048 characters; shown with `referrerpolicy="no-referrer"` and lazy loading. The server never fetches them.
+- **Image and Event Details URLs**: optional, https only, with a host, no credentials, no spaces, quotes, angle brackets, backslashes, backticks or control characters, at most 2,048 characters, and refused (not repaired) if `esc_url_raw()` would change them, so `javascript:`, `data:`, `http:` and protocol-relative links never get stored. Printed through `esc_url( ..., array( 'https' ) )`; links open in a new tab with `rel="noopener noreferrer"`, and images use `referrerpolicy="no-referrer"`. The server never fetches them.
+- **Dates and times**: the event and sign-up times must come exactly as a date picker sends them (`YYYY-MM-DDTHH:MM`); impossible dates such as 30 February, extra text, time zones and line breaks are refused. *Sign-ups open* must be before *Sign-ups close*. Times are compared in the site time zone (`current_time()`).
 - **CSV export** is a POST behind a nonce and `wpel_reports`, and neutralises spreadsheet formula injection (a cell starting with `=`, `+`, `-`, `@`, tab or line break, even after spaces, gets a leading `'`).
 - **Direct access**: every PHP file exits unless WordPress loaded it, every folder has a `index.php`, PHP folders have a deny-all `.htaccess`, `assets/` serves only CSS, and the top-level `.htaccess` refuses hidden paths and non-asset files on Apache.
 - **Installation health check** (*Settings*): folder name, other copies, `.git`, unexpected files, missing guards, PHP / WordPress / database versions, HTTPS, on-screen PHP errors, tables, InnoDB, schema version; **Run web checks** asks the site whether it serves `README.md` and `.git/HEAD`.
@@ -140,12 +140,12 @@ Plain PHP, no WordPress or database needed. From the plugin folder:
 
 ```bash
 php tools/tests/qty-test.php        # quantity bounds and tampered quantities
-php tools/tests/reserve-test.php    # reserve/cancel end to end, races, tampered form submissions
-php tools/tests/input-test.php      # names, emails, phones, XSS, lengths, image URLs, CSV
+php tools/tests/reserve-test.php    # reserve/cancel end to end, races, tampered submissions, sign-up window
+php tools/tests/input-test.php      # names, emails, phones, XSS, lengths, image and Event Details URLs, CSV
 php tools/tests/structure-test.php  # guards, .htaccess, manifest, escaping, SQL, superglobals
 ```
 
-Each exits with code 0 when every check passes. The quantity tests cover the minimum (0 refused, 1 accepted), the admin maximum (accepted at the limit, refused one above, 1,000,001 refused even if a stored setting says more), more than is left (refused one above, accepted exactly), and negative numbers in the field.
+Each exits with code 0 when every check passes. The quantity tests cover the minimum (0 refused, 1 accepted), the admin maximum (accepted at the limit, refused one above, 1,000,001 refused even if a stored setting says more), more than is left (refused one above, accepted exactly), and negative numbers in the field. The sign-up window tests submit one second before opening and one second after closing (both refused, nothing stored) and at the exact boundaries.
 
 ## Directory layout
 

@@ -104,7 +104,7 @@ class WPEL_Util {
 		if ( ! is_string( $value ) ) {
 			return null;
 		}
-		$value = trim( wp_unslash( $value ) );
+		$value = trim( wp_unslash( $value ), ' ' ); // A trailing CR, LF or NUL is refused by the pattern.
 		if ( strlen( $value ) > 19 || ! preg_match( '/\A\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?\z/', $value ) ) {
 			return null;
 		}
@@ -130,16 +130,28 @@ class WPEL_Util {
 		return $d ? $d->format( 'Y-m-d\TH:i' ) : '';
 	}
 
-	/**
-	 * Optional thumbnail image URL: https only, with a host, no credentials,
-	 * no whitespace or quotes, at most 2048 characters. Returns '' for blank,
-	 * null when refused.
-	 */
+	/** Optional thumbnail image URL. See https_url() for the rules. */
 	public static function image_url( $value ) {
+		return self::https_url( $value );
+	}
+
+	/** Optional "Event Details" link to a page or PDF. See https_url() for the rules. */
+	public static function info_url( $value ) {
+		return self::https_url( $value );
+	}
+
+	/**
+	 * Optional https URL: https only, with a host, no credentials, no
+	 * whitespace, quotes, angle brackets, backslashes, backticks or control
+	 * characters, at most 2048 characters, and unchanged by esc_url_raw().
+	 * Refused rather than repaired. Returns '' for blank, null when refused.
+	 */
+	public static function https_url( $value ) {
 		if ( ! is_string( $value ) ) {
 			return null;
 		}
-		$value = trim( wp_unslash( $value ) );
+		// Only spaces and tabs are trimmed; a NUL, CR or LF anywhere is refused below.
+		$value = trim( wp_unslash( $value ), " \t" );
 		if ( '' === $value ) {
 			return '';
 		}

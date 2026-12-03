@@ -1,7 +1,6 @@
 /* WP Event List front end. Inherits the theme's fonts and colours. */
 .wpel { margin: 0 0 24px; }
 .wpel .wpel-event { margin: 0 0 32px; }
-.wpel .wpel-campaign { margin: 0; font-size: .8em; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
 .wpel .wpel-event-title { margin: 2px 0 4px; }
 .wpel .wpel-when, .wpel .wpel-close { margin: 0 0 8px; opacity: .85; }
 .wpel .wpel-scroll { overflow-x: auto; }
@@ -31,4 +30,4 @@
 .wpel .wpel-confirm-table th { width: 40%; }
 .wpel .wpel-campaign-image { margin: 4px 0 8px; }
 .wpel .wpel-campaign-image img { display: block; max-width: min(100%, 360px); height: auto; border-radius: 4px; border: 1px solid rgba(0,0,0,.12); }
-.wpel .wpel-campaign-desc { margin: 0 0 8px; }
+.wpel .wpel-details { margin: 0 0 8px; font-weight: 600; }

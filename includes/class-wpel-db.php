@@ -15,9 +15,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WPEL_DB {
 
 	/** Table names (fixed whitelist: no request value ever reaches a table name). */
-	const TABLES = array( 'campaigns', 'events', 'items', 'reservations', 'audit' );
+	const TABLES = array( 'events', 'items', 'reservations', 'audit' );
 
-	/** Capability for maintaining campaigns, events and items. */
+	/**
+	 * Table used only by the pre-release schema (version 1), where campaigns
+	 * were a separate label over events. Read once by the upgrade, then dropped.
+	 */
+	const LEGACY_CAMPAIGNS = 'wpel_campaigns';
+
+	/**
+	 * Capability for maintaining campaigns and their items. (Each campaign is
+	 * one row of the events table: name, date and time, place and its list.)
+	 */
 	const CAP = 'wpel_manage';
 
 	/** Capability for the reservations report (names, emails, phones), cancelling and CSV export. */
@@ -47,12 +56,15 @@ class WPEL_DB {
 	public static function activate() {
 		self::install();
 		self::install_caps();
+		WPEL_Pages::setup(); // Creates the public "Event List" page if it is missing.
 	}
 
 	public static function maybe_upgrade() {
 		if ( get_option( 'wpel_db_version' ) !== WPEL_DB_VERSION ) {
 			self::install();
 			self::install_caps();
+			// Sites upgraded without re-activating get the Event List page too (after post types exist).
+			add_action( 'init', array( 'WPEL_Pages', 'setup' ), 20 );
 		}
 	}
 
@@ -106,35 +118,23 @@ class WPEL_DB {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
-		$charset   = $wpdb->get_charset_collate();
-		$campaigns = self::table( 'campaigns' );
-		$events    = self::table( 'events' );
-		$items     = self::table( 'items' );
-		$res       = self::table( 'reservations' );
-		$audit     = self::table( 'audit' );
+		$charset = $wpdb->get_charset_collate();
+		$events  = self::table( 'events' );
+		$items   = self::table( 'items' );
+		$res     = self::table( 'reservations' );
+		$audit   = self::table( 'audit' );
 
 		$sql   = array();
-		$sql[] = "CREATE TABLE $campaigns (
-  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  name varchar(100) NOT NULL,
-  description varchar(500) NOT NULL DEFAULT '',
-  image_url varchar(2048) NOT NULL DEFAULT '',
-  is_active tinyint(1) NOT NULL DEFAULT 1,
-  sort_order int(11) NOT NULL DEFAULT 0,
-  created_at datetime NOT NULL,
-  updated_at datetime NOT NULL,
-  PRIMARY KEY  (id),
-  KEY is_active (is_active)
-) $charset;";
-
 		$sql[] = "CREATE TABLE $events (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  campaign_id bigint(20) unsigned NULL,
   title varchar(150) NOT NULL,
   description text NULL,
   location varchar(150) NOT NULL DEFAULT '',
   event_start datetime NOT NULL,
+  signup_open datetime NULL,
   signup_close datetime NULL,
+  image_url varchar(2048) NOT NULL DEFAULT '',
+  info_url varchar(2048) NOT NULL DEFAULT '',
   max_per_reservation int(10) unsigned NOT NULL DEFAULT 0,
   status varchar(10) NOT NULL DEFAULT 'open',
   created_at datetime NOT NULL,
@@ -142,7 +142,6 @@ class WPEL_DB {
   created_by bigint(20) unsigned NOT NULL DEFAULT 0,
   updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY  (id),
-  KEY campaign_id (campaign_id),
   KEY status (status),
   KEY event_start (event_start)
 ) $charset;";
@@ -203,7 +202,50 @@ class WPEL_DB {
 		}
 
 		WPEL_Settings::ensure_defaults();
+		if ( ! self::merge_legacy_campaigns() ) {
+			// Leave the version alone so the upgrade runs again; Installation health shows the warning.
+			return;
+		}
 		update_option( 'wpel_db_version', WPEL_DB_VERSION, false );
+	}
+
+	/**
+	 * Upgrade from the pre-release schema, where a campaign was a label over
+	 * one or more events. Each event becomes a campaign in its own right: it
+	 * takes the old campaign's image (when it had none), is prefixed with the
+	 * old campaign name (when its title does not already contain it), and is
+	 * closed if the old campaign was inactive. Items and reservations already
+	 * point at the event, so they need no change. Then the campaign_id column
+	 * and the old table are dropped. Nothing is dropped if the copy fails.
+	 *
+	 * @return bool True when there is nothing (more) to do.
+	 */
+	private static function merge_legacy_campaigns() {
+		global $wpdb;
+		$campaigns = $wpdb->prefix . self::LEGACY_CAMPAIGNS; // Constant, never input.
+		$events = self::table( 'events' );
+
+		if ( $campaigns !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $campaigns ) ) ) ) {
+			return true;
+		}
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- fixed table names, no input.
+		if ( $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM $events LIKE %s", 'campaign_id' ) ) ) {
+			$copied = $wpdb->query(
+				"UPDATE $events e INNER JOIN $campaigns c ON c.id = e.campaign_id
+				SET e.image_url = IF( e.image_url = '', c.image_url, e.image_url ),
+				    e.title = IF( LOCATE( c.name, e.title ) > 0, e.title, LEFT( CONCAT( c.name, ' - ', e.title ), 150 ) ),
+				    e.status = IF( c.is_active = 1, e.status, 'closed' )"
+			);
+			if ( false === $copied ) {
+				return false;
+			}
+			if ( false === $wpdb->query( "ALTER TABLE $events DROP COLUMN campaign_id" ) ) {
+				return false;
+			}
+		}
+		$wpdb->query( "DROP TABLE IF EXISTS $campaigns" );
+		// phpcs:enable
+		return true;
 	}
 
 	/** Drop every plugin table (uninstall with "delete data" ticked). */
@@ -213,5 +255,7 @@ class WPEL_DB {
 			$table = self::table( $t ); // Fixed whitelist.
 			$wpdb->query( "DROP TABLE IF EXISTS $table" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange
 		}
+		$campaigns = $wpdb->prefix . self::LEGACY_CAMPAIGNS; // Pre-release table, if an upgrade never ran.
+		$wpdb->query( "DROP TABLE IF EXISTS $campaigns" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange
 	}
 }

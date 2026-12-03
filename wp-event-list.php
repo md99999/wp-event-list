@@ -29,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'WPEL_VERSION', '1.0.0' );
-define( 'WPEL_DB_VERSION', '1' );
+define( 'WPEL_DB_VERSION', '2' );
 define( 'WPEL_FILE', __FILE__ );
 define( 'WPEL_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPEL_URL', plugin_dir_url( __FILE__ ) );
@@ -44,6 +44,7 @@ require_once WPEL_DIR . 'includes/class-wpel-data.php';
 require_once WPEL_DIR . 'includes/class-wpel-reservations.php';
 require_once WPEL_DIR . 'includes/class-wpel-privacy.php';
 require_once WPEL_DIR . 'includes/class-wpel-health.php';
+require_once WPEL_DIR . 'includes/class-wpel-pages.php';
 require_once WPEL_DIR . 'public/class-wpel-public.php';
 
 if ( is_admin() ) {
@@ -52,7 +53,7 @@ if ( is_admin() ) {
 
 register_activation_hook( __FILE__, array( 'WPEL_DB', 'activate' ) );
 
-add_action( 'plugins_loaded', array( 'WPEL_DB', 'maybe_upgrade' ) );
+add_action( 'init', array( 'WPEL_DB', 'maybe_upgrade' ), 5 ); // At init, so translated defaults load without a notice.
 add_action( 'init', array( 'WPEL_Public', 'init' ) );
 WPEL_Privacy::init();
 

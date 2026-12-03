@@ -12,10 +12,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $wpel_f    = WPEL_Reservations::filters_from(
 	array(
-		'campaign_id' => WPEL_Util::get( 'campaign_id' ),
-		'event_id'    => WPEL_Util::get( 'event_id' ),
-		'status'      => WPEL_Util::get( 'status' ),
-		's'           => WPEL_Util::get( 's' ),
+		'event_id' => WPEL_Util::get( 'event_id' ),
+		'status'   => WPEL_Util::get( 'status' ),
+		's'        => WPEL_Util::get( 's' ),
 	)
 );
 $wpel_rows = WPEL_Reservations::report( $wpel_f );
@@ -27,7 +26,7 @@ foreach ( $wpel_rows as $wpel_r ) {
 }
 /** Hidden inputs that carry the current filters into a POST form. */
 $wpel_filter_fields = function () use ( $wpel_f ) {
-	foreach ( array( 'campaign_id', 'event_id', 'status' ) as $k ) {
+	foreach ( array( 'event_id', 'status' ) as $k ) {
 		echo '<input type="hidden" name="wpel[' . esc_attr( $k ) . ']" value="' . esc_attr( (string) $wpel_f[ $k ] ) . '">';
 	}
 	echo '<input type="hidden" name="wpel[s]" value="' . esc_attr( $wpel_f['search'] ) . '">';
@@ -37,16 +36,9 @@ $wpel_filter_fields = function () use ( $wpel_f ) {
 
 <form method="get" class="wpel-filters">
 	<input type="hidden" name="page" value="wpel-reservations">
-	<label class="screen-reader-text" for="wpel-r-campaign"><?php esc_html_e( 'Campaign', 'wp-event-list' ); ?></label>
-	<select id="wpel-r-campaign" name="campaign_id">
-		<option value=""><?php esc_html_e( 'All campaigns', 'wp-event-list' ); ?></option>
-		<?php foreach ( WPEL_Data::campaigns() as $wpel_c ) : ?>
-			<option value="<?php echo esc_attr( (int) $wpel_c->id ); ?>" <?php selected( $wpel_f['campaign_id'], (int) $wpel_c->id ); ?>><?php echo esc_html( $wpel_c->name ); ?></option>
-		<?php endforeach; ?>
-	</select>
-	<label class="screen-reader-text" for="wpel-r-event"><?php esc_html_e( 'Event', 'wp-event-list' ); ?></label>
+	<label class="screen-reader-text" for="wpel-r-event"><?php esc_html_e( 'Campaign', 'wp-event-list' ); ?></label>
 	<select id="wpel-r-event" name="event_id">
-		<option value=""><?php esc_html_e( 'All events', 'wp-event-list' ); ?></option>
+		<option value=""><?php esc_html_e( 'All campaigns', 'wp-event-list' ); ?></option>
 		<?php foreach ( WPEL_Data::events() as $wpel_ev ) : ?>
 			<option value="<?php echo esc_attr( (int) $wpel_ev->id ); ?>" <?php selected( $wpel_f['event_id'], (int) $wpel_ev->id ); ?>><?php echo esc_html( $wpel_ev->title . ' (' . WPEL_Util::fmt_datetime( $wpel_ev->event_start ) . ')' ); ?></option>
 		<?php endforeach; ?>
@@ -84,7 +76,6 @@ $wpel_filter_fields = function () use ( $wpel_f ) {
 	<thead><tr>
 		<th><?php esc_html_e( 'Reserved at', 'wp-event-list' ); ?></th>
 		<th><?php esc_html_e( 'Campaign', 'wp-event-list' ); ?></th>
-		<th><?php esc_html_e( 'Event', 'wp-event-list' ); ?></th>
 		<th><?php esc_html_e( 'Item', 'wp-event-list' ); ?></th>
 		<th><?php esc_html_e( 'Qty', 'wp-event-list' ); ?></th>
 		<th><?php esc_html_e( 'Name', 'wp-event-list' ); ?></th>
@@ -96,12 +87,11 @@ $wpel_filter_fields = function () use ( $wpel_f ) {
 	</tr></thead>
 	<tbody>
 	<?php if ( ! $wpel_rows ) : ?>
-		<tr><td colspan="11"><?php esc_html_e( 'No reservations match.', 'wp-event-list' ); ?></td></tr>
+		<tr><td colspan="10"><?php esc_html_e( 'No reservations match.', 'wp-event-list' ); ?></td></tr>
 	<?php endif; ?>
 	<?php foreach ( $wpel_rows as $wpel_r ) : ?>
 		<tr>
 			<td><?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_r->created_at ) ); ?></td>
-			<td><?php echo esc_html( (string) $wpel_r->campaign_name ); ?></td>
 			<td><?php echo esc_html( (string) $wpel_r->event_title ); ?></td>
 			<td><?php echo esc_html( (string) $wpel_r->item_name ); ?></td>
 			<td><?php echo esc_html( number_format_i18n( (int) $wpel_r->qty ) ); ?></td>

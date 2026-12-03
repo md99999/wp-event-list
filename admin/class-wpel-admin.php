@@ -19,8 +19,7 @@ class WPEL_Admin {
 	/** Page slug => [ menu label, capability, view file ]. */
 	public static function pages() {
 		return array(
-			'wpel-events'       => array( __( 'Events & Items', 'wp-event-list' ), WPEL_DB::CAP, 'events.php' ),
-			'wpel-campaigns'    => array( __( 'Campaigns', 'wp-event-list' ), WPEL_DB::CAP, 'campaigns.php' ),
+			'wpel-events'       => array( __( 'Campaigns & Items', 'wp-event-list' ), WPEL_DB::CAP, 'events.php' ),
 			'wpel-reservations' => array( __( 'Reservations Report', 'wp-event-list' ), WPEL_DB::CAP_REPORTS, 'reservations.php' ),
 			'wpel-settings'     => array( __( 'Settings', 'wp-event-list' ), 'manage_options', 'settings.php' ),
 		);
@@ -32,11 +31,10 @@ class WPEL_Admin {
 		'wpel_delete_event'    => array( 'delete_event', 'id', 'wpel_manage' ),
 		'wpel_save_item'       => array( 'save_item', 'id', 'wpel_manage' ),
 		'wpel_delete_item'     => array( 'delete_item', 'id', 'wpel_manage' ),
-		'wpel_save_campaign'   => array( 'save_campaign', 'id', 'wpel_manage' ),
-		'wpel_delete_campaign' => array( 'delete_campaign', 'id', 'wpel_manage' ),
 		'wpel_cancel'          => array( 'cancel', 'id', 'wpel_reports' ),
 		'wpel_export'          => array( 'export', '', 'wpel_reports' ),
 		'wpel_save_settings'   => array( 'save_settings', '', 'manage_options' ),
+		'wpel_setup_page'      => array( 'setup_page', '', 'manage_options' ),
 		'wpel_health_check'    => array( 'health_check', '', 'manage_options' ),
 	);
 
@@ -178,7 +176,7 @@ class WPEL_Admin {
 			self::keep_input( 'event', $raw );
 			self::go( 'wpel-events', array( 'edit' => $id ? $id : 'new' ) );
 		}
-		WPEL_Util::notice( __( 'Event saved.', 'wp-event-list' ) );
+		WPEL_Util::notice( __( 'Campaign saved.', 'wp-event-list' ) );
 		self::go( 'wpel-events', array( 'edit' => $result ) );
 	}
 
@@ -188,7 +186,7 @@ class WPEL_Admin {
 			self::notice_error( $result );
 			self::go( 'wpel-events', array( 'edit' => $id ) );
 		}
-		WPEL_Util::notice( __( 'Event deleted.', 'wp-event-list' ) );
+		WPEL_Util::notice( __( 'Campaign deleted.', 'wp-event-list' ) );
 		self::go( 'wpel-events' );
 	}
 
@@ -216,26 +214,6 @@ class WPEL_Admin {
 		self::go( 'wpel-events', $item ? array( 'edit' => (int) $item->event_id ) : array() );
 	}
 
-	public static function handle_save_campaign( $id ) {
-		$result = WPEL_Data::save_campaign( $id, self::posted() );
-		if ( is_wp_error( $result ) ) {
-			self::notice_error( $result );
-		} else {
-			WPEL_Util::notice( __( 'Campaign saved.', 'wp-event-list' ) );
-		}
-		self::go( 'wpel-campaigns' );
-	}
-
-	public static function handle_delete_campaign( $id ) {
-		$result = WPEL_Data::delete_campaign( $id );
-		if ( is_wp_error( $result ) ) {
-			self::notice_error( $result );
-		} else {
-			WPEL_Util::notice( __( 'Campaign deleted.', 'wp-event-list' ) );
-		}
-		self::go( 'wpel-campaigns' );
-	}
-
 	public static function handle_cancel( $id ) {
 		$result = WPEL_Reservations::cancel( $id );
 		if ( is_wp_error( $result ) ) {
@@ -246,10 +224,9 @@ class WPEL_Admin {
 		$back = WPEL_Reservations::filters_from( self::posted() );
 		$args = array_filter(
 			array(
-				'campaign_id' => $back['campaign_id'],
-				'event_id'    => $back['event_id'],
-				'status'      => $back['status'],
-				's'           => $back['search'],
+				'event_id' => $back['event_id'],
+				'status'   => $back['status'],
+				's'        => $back['search'],
 			)
 		);
 		self::go( 'wpel-reservations', $args );
@@ -277,6 +254,17 @@ class WPEL_Admin {
 		WPEL_Audit::log( 'settings_save', 'settings', 0, '' );
 		WPEL_Util::notice( __( 'Settings saved.', 'wp-event-list' ) );
 		self::go( 'wpel-settings' );
+	}
+
+	public static function handle_setup_page() {
+		$result = WPEL_Pages::setup();
+		if ( is_wp_error( $result ) ) {
+			self::notice_error( $result );
+		} else {
+			WPEL_Util::notice( __( 'The Event List page is in place. Its content was not changed if it already existed.', 'wp-event-list' ) );
+		}
+		wp_safe_redirect( self::url( 'wpel-settings' ) . '#wpel-page' );
+		exit;
 	}
 
 	public static function handle_health_check() {

@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<table class="wpel-table wpel-confirm-table">
 		<tbody>
 			<tr><th scope="row"><?php esc_html_e( 'Name', 'wp-event-list' ); ?></th><td><?php echo esc_html( $wpel_res->name ); ?></td></tr>
-			<tr><th scope="row"><?php esc_html_e( 'Event', 'wp-event-list' ); ?></th><td><?php echo esc_html( $wpel_res->event_title ); ?></td></tr>
+			<tr><th scope="row"><?php esc_html_e( 'Campaign', 'wp-event-list' ); ?></th><td><?php echo esc_html( $wpel_res->event_title ); ?></td></tr>
 			<tr><th scope="row"><?php esc_html_e( 'When', 'wp-event-list' ); ?></th><td><?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_res->event_start ) ); ?><?php echo '' !== (string) $wpel_res->location ? ' &middot; ' . esc_html( $wpel_res->location ) : ''; ?></td></tr>
 			<tr><th scope="row"><?php esc_html_e( 'Item', 'wp-event-list' ); ?></th><td><?php echo esc_html( $wpel_res->item_name ); ?></td></tr>
 			<tr><th scope="row"><?php esc_html_e( 'Quantity', 'wp-event-list' ); ?></th><td><?php echo esc_html( number_format_i18n( (int) $wpel_res->qty ) ); ?></td></tr>

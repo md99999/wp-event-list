@@ -21,5 +21,6 @@ if ( WPEL_Settings::get( 'uninstall_delete' ) ) {
 	WPEL_DB::drop_all();
 	delete_option( WPEL_Settings::OPTION );
 	delete_option( 'wpel_db_version' );
+	delete_option( 'wpel_page_id' ); // The page itself is left for the administrator to delete.
 	delete_transient( 'wpel_health_scan' );
 }

@@ -2,9 +2,8 @@
 /**
  * Front end: the [event_list] shortcode, the reservation form and its handler.
  *
- *   [event_list]                every open event, soonest first
- *   [event_list campaign="3"]   open events of campaign 3
- *   [event_list event="12"]     just event 12
+ *   [event_list]                every open campaign, soonest first
+ *   [event_list campaign="3"]   just campaign 3 (event="3" is accepted too)
  *
  * The form posts back to the same page. The handler runs on template_redirect,
  * before any output: it checks the nonce, the login setting, a honeypot and a
@@ -114,8 +113,9 @@ class WPEL_Public {
 
 		$item  = WPEL_Data::item( $item_id );
 		$event = $item ? WPEL_Data::event( $item->event_id ) : null;
-		if ( ! $item || ! WPEL_Data::event_open( $event ) ) {
-			$fail( array( __( 'Sign-ups for this item are closed.', 'wp-event-list' ) ) );
+		$reason = $item ? WPEL_Data::closed_reason( $event ) : __( 'Sign-ups for this item are closed.', 'wp-event-list' );
+		if ( '' !== $reason ) {
+			$fail( array( $reason ) );
 			return;
 		}
 
@@ -232,8 +232,11 @@ class WPEL_Public {
 			$atts,
 			self::SHORTCODE
 		);
-		$event_id    = WPEL_Util::id( (string) $atts['event'] );
-		$campaign_id = WPEL_Util::id( (string) $atts['campaign'] );
+		// A campaign is stored as an event, so both attributes name the same id.
+		$event_id = WPEL_Util::id( (string) $atts['campaign'] );
+		if ( ! $event_id ) {
+			$event_id = WPEL_Util::id( (string) $atts['event'] );
+		}
 
 		wp_enqueue_style( 'wpel-public', WPEL_URL . 'assets/public.css', array(), WPEL_VERSION );
 
@@ -257,13 +260,14 @@ class WPEL_Public {
 		if ( $item_id ) {
 			$item   = WPEL_Data::item( $item_id );
 			$event  = $item ? WPEL_Data::event( $item->event_id ) : null;
-			$inside = $event && ( ! $event_id || (int) $event->id === $event_id ) && ( ! $campaign_id || (int) $event->campaign_id === $campaign_id );
+			$inside = $event && ( ! $event_id || (int) $event->id === $event_id );
 			if ( $inside ) {
 				$wpel_item   = $item;
 				$wpel_event  = $event;
 				$wpel_state  = self::$state;
 				$wpel_back   = self::page_url();
-				$wpel_open   = WPEL_Data::event_open( $event );
+				$wpel_reason = WPEL_Data::closed_reason( $event );
+				$wpel_open   = '' === $wpel_reason;
 				$wpel_limit  = WPEL_Qty::limit( WPEL_Data::remaining( $item ), WPEL_Data::per_max( $event ) );
 				$wpel_may    = self::may_reserve();
 				include WPEL_DIR . 'public/views/reserve.php';
@@ -272,7 +276,7 @@ class WPEL_Public {
 			}
 		}
 
-		$wpel_events = WPEL_Data::public_events( $event_id, $campaign_id );
+		$wpel_events = WPEL_Data::public_events( $event_id );
 		$wpel_page   = self::page_url();
 		$wpel_may    = self::may_reserve();
 		include WPEL_DIR . 'public/views/list.php';
