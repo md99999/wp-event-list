@@ -8,8 +8,8 @@ First release.
 
 ### Added
 
-- **Campaigns**, each one being the event itself: name, date and time, place, description, an optional https image (such as a brochure, which opens full size), an optional https **Event Details** link (a page or PDF, opening in a new tab), optional **sign-ups open** and **sign-ups close** times in the site time zone, an optional maximum per reservation, and an Open/Closed status.
-- **Items** for each campaign: name, description, an optional https thumbnail, quantity needed (1 to 1,000,000) and display order.
+- **Campaigns**, each one being the event itself: name, date and time, place, description, an optional https image (such as a brochure), shown as a thumbnail that opens full size in a new tab, an optional https **Event Details** link (a page or PDF, opening in a new tab), optional **sign-ups open** and **sign-ups close** times in the site time zone, an optional maximum per reservation, and an Open/Closed status.
+- **Items** for each campaign: name, description, an optional https thumbnail, quantity needed (1 to 1,000,000) and display order. After an item is saved, the page returns to a blank **Add an item** form with the cursor in the Item field.
 - **Public list** through `[event_list]` or `[event_list campaign="ID"]`. It is a numbered table (#, Item, Description, Image, Qty needed) with a **Reserve** button, or a disabled **All Reserved** button once an item is taken.
   - Before sign-ups open, the campaign says when they will.
   - After sign-ups close, or at the event time if no close time is set, it says they are closed.
