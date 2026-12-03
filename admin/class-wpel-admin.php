@@ -98,8 +98,15 @@ class WPEL_Admin {
 		return add_query_arg( $args, admin_url( 'admin.php' ) );
 	}
 
-	private static function go( $page, array $args = array() ) {
-		wp_safe_redirect( self::url( $page, $args ) );
+	/** Fragments a redirect may carry: a fixed list, so no request value reaches the URL fragment. */
+	const FRAGMENTS = array( 'wpel-item-form' );
+
+	private static function go( $page, array $args = array(), $fragment = '' ) {
+		$url = self::url( $page, $args );
+		if ( '' !== $fragment && in_array( $fragment, self::FRAGMENTS, true ) ) {
+			$url .= '#' . $fragment;
+		}
+		wp_safe_redirect( $url );
 		exit;
 	}
 
@@ -197,10 +204,12 @@ class WPEL_Admin {
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
 			self::keep_input( 'item', $raw );
-			self::go( 'wpel-events', $id ? array( 'edit' => $event_id, 'item' => $id ) : array( 'edit' => $event_id ) );
+			$args = $id ? array( 'edit' => $event_id, 'item' => $id ) : array( 'edit' => $event_id );
+			self::go( 'wpel-events', $args + array( 'jump' => 'item' ), 'wpel-item-form' );
 		}
 		WPEL_Util::notice( __( 'Item saved.', 'wp-event-list' ) );
-		self::go( 'wpel-events', array( 'edit' => $event_id ) );
+		// Back to a blank "Add an item" form, ready for the next one.
+		self::go( 'wpel-events', array( 'edit' => $event_id, 'jump' => 'item' ), 'wpel-item-form' );
 	}
 
 	public static function handle_delete_item( $id ) {

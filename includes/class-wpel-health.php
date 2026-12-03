@@ -50,7 +50,7 @@ class WPEL_Health {
 	 * adding it here.
 	 */
 	const MANIFEST = array(
-		'.htaccess', 'LICENSE', 'README.md', 'SECURITY.md', 'admin/', 'admin/.htaccess',
+		'.htaccess', 'CHANGELOG.md', 'LICENSE', 'README.md', 'SECURITY.md', 'admin/', 'admin/.htaccess',
 		'admin/class-wpel-admin.php', 'admin/index.php', 'admin/views/', 'admin/views/.htaccess',
 		'admin/views/events.php', 'admin/views/index.php',
 		'admin/views/partials/', 'admin/views/partials/.htaccess', 'admin/views/partials/health.php',
@@ -63,7 +63,7 @@ class WPEL_Health {
 		'includes/class-wpel-settings.php', 'includes/class-wpel-util.php', 'includes/index.php',
 		'index.php', 'public/', 'public/.htaccess', 'public/class-wpel-public.php', 'public/index.php',
 		'public/views/', 'public/views/.htaccess', 'public/views/confirm.php',
-		'public/views/index.php', 'public/views/list.php', 'public/views/reserve.php', 'uninstall.php',
+		'public/views/index.php', 'public/views/list.php', 'public/views/reserve.php', 'readme.txt', 'uninstall.php',
 		'wp-event-list.php',
 	);
 

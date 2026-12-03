@@ -233,6 +233,10 @@ $wpel_i         = array(
 	</tbody>
 </table>
 
+<?php
+// After an item save the page opens at this form; focus its first field. Compared to a constant only.
+$wpel_jump = 'item' === WPEL_Util::get( 'jump' );
+?>
 <h3 id="wpel-item-form"><?php echo esc_html( $wpel_item ? __( 'Edit item', 'wp-event-list' ) : __( 'Add an item', 'wp-event-list' ) ); ?></h3>
 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpel-section">
 	<?php WPEL_Admin::form_fields( 'wpel_save_item', $wpel_item ? (int) $wpel_item->id : 0 ); ?>
@@ -240,7 +244,7 @@ $wpel_i         = array(
 	<table class="form-table" role="presentation">
 		<tr>
 			<th scope="row"><label for="wpel-iname"><?php esc_html_e( 'Item', 'wp-event-list' ); ?> <span class="required">*</span></label></th>
-			<td><input type="text" id="wpel-iname" name="wpel[name]" class="regular-text" required maxlength="<?php echo esc_attr( WPEL_Data::ITEM_MAX ); ?>" value="<?php echo esc_attr( $wpel_i['name'] ); ?>"></td>
+			<td><input type="text" id="wpel-iname" name="wpel[name]" class="regular-text" required maxlength="<?php echo esc_attr( WPEL_Data::ITEM_MAX ); ?>" value="<?php echo esc_attr( $wpel_i['name'] ); ?>"<?php echo $wpel_jump ? ' autofocus' : ''; ?>></td>
 		</tr>
 		<tr>
 			<th scope="row"><label for="wpel-idesc"><?php esc_html_e( 'Description', 'wp-event-list' ); ?></label></th>
@@ -257,8 +261,9 @@ $wpel_i         = array(
 				<p class="description"><?php esc_html_e( '1 to 1,000,000, and never less than what is already reserved.', 'wp-event-list' ); ?></p></td>
 		</tr>
 		<tr>
-			<th scope="row"><label for="wpel-isort"><?php esc_html_e( 'Order', 'wp-event-list' ); ?></label></th>
-			<td><input type="number" id="wpel-isort" name="wpel[sort_order]" class="small-text" min="0" max="<?php echo esc_attr( WPEL_Data::SORT_MAX ); ?>" step="1" value="<?php echo esc_attr( $wpel_i['sort_order'] ); ?>"></td>
+			<th scope="row"><label for="wpel-isort"><?php esc_html_e( 'Sort order', 'wp-event-list' ); ?></label></th>
+			<td><input type="number" id="wpel-isort" name="wpel[sort_order]" class="small-text" min="0" max="<?php echo esc_attr( WPEL_Data::SORT_MAX ); ?>" step="1" aria-describedby="wpel-isort-help" value="<?php echo esc_attr( $wpel_i['sort_order'] ); ?>">
+				<p class="description" id="wpel-isort-help"><?php esc_html_e( 'Where this item appears in the list: lower numbers show first (0 to 9,999). The # column on the public list is just the position, not this number.', 'wp-event-list' ); ?></p></td>
 		</tr>
 	</table>
 	<?php submit_button( $wpel_item ? __( 'Save Item', 'wp-event-list' ) : __( 'Add Item', 'wp-event-list' ), 'primary', 'submit', false ); ?>

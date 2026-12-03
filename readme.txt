@@ -1,0 +1,91 @@
+=== WP Event List ===
+Contributors: md99999
+Tags: sign-up, volunteer, events, angel tree, potluck
+Requires at least: 6.0
+Tested up to: 6.8
+Requires PHP: 7.4
+Stable tag: 1.0.0
+License: GPLv3 or later
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
+
+Event sign-up lists, like an Angel Tree or a covered dish supper. List what each campaign needs; visitors reserve what they will bring.
+
+== Description ==
+
+WP Event List lets a church, school or club post what an event needs and lets people sign up to bring it. The list counts down as items are reserved, until everything is accounted for.
+
+* **Campaigns.** Each campaign is the event itself, such as "Angel Tree" or "Covered Dish Supper". It has a name, a date and time, and a place. It can also have a description, a brochure image, an "Event Details" link to a page or PDF, and times when sign-ups open and close. Several campaigns can run at once.
+* **Items.** Add what is needed and how many, from 1 to 1,000,000, with an optional thumbnail image.
+* **Public list.** The list is a numbered table showing #, Item, Description, Image and Qty needed. Each item has a Reserve button, which becomes a disabled "All Reserved" once the item is taken.
+* **Simple sign-up.** People reserve with their name, email and phone and tick a consent box. They then see a confirmation code. Logging in is optional, and you choose in Settings whether to require it.
+* **Clear messages.** The list shows when sign-ups open and when they have closed. It shows "All items have been accounted for at this time" for a fully reserved campaign, and "There are no active events at this time" when nothing is listed.
+* **Event List page.** The page is created for you on activation. Settings shows it, and every campaign's shortcode.
+* **Reservations report.** Filter the reservations, cancel one to make its quantity available again, and export to CSV.
+* **Roles.** Administrators, Editors, Authors and Contributors can maintain the lists and see the report. Only administrators can change Settings.
+* **Privacy.** WordPress personal-data export and erase both work.
+
+= Security =
+
+The plugin was written with the OWASP Top 10 in mind:
+
+* Quantities must be strict whole numbers; anything else is refused, not coerced.
+* Reservations use atomic database updates, so two people can never take the last item.
+* SQL queries are prepared.
+* Every change needs a nonce and a capability check.
+* All output is escaped.
+* Public fields have hard length limits.
+* Image and Event Details URLs must be https and strictly validated.
+* CSV exports are protected against formula injection.
+* Bots are slowed by a honeypot, a minimum fill time and a rate limit.
+
+An Installation health check in Settings looks for common deployment mistakes.
+
+= Disclaimer =
+
+You install and run this plugin at your own risk. The author accepts no responsibility or liability for any loss, damage or compromise arising from its use. It is provided as is, without warranty, under the GPL. Test on a staging site first and keep backups.
+
+= Reporting security issues =
+
+Please report security problems privately. Email sysop@maddogproductions.online, or use "Report a vulnerability" on the GitHub repository's Security tab. Do not post them publicly.
+
+== Installation ==
+
+1. Go to Plugins > Add New > Upload Plugin, choose wp-event-list-1.0.0.zip, and press Install Now. The plugin folder must be named exactly `wp-event-list`.
+2. Activate WP Event List. This creates an "Event List" page.
+3. Open Event List > Settings. Read the disclaimer, check Installation health, and choose your options.
+4. Open Event List > Campaigns & Items and press Add Campaign. Enter the date, time and place, save, then add the items.
+5. Add the Event List page to your site menu.
+
+Don't install GitHub's "Download ZIP" or a git clone directly; use the release zip.
+
+== Frequently Asked Questions ==
+
+= How do I show just one campaign? =
+
+Put `[event_list campaign="ID"]` on any page or post. The ID and a ready-made shortcode for each campaign are shown on the Campaigns & Items screen and in Settings.
+
+= Do people need an account to sign up? =
+
+No. Name and contact details are enough. To require login, tick "Require login" in Settings.
+
+= Can I use reCAPTCHA? =
+
+Yes. The form already has its own bot checks. A CAPTCHA plugin can also hook in with the `wpel_reserve_form_fields` action and the `wpel_reserve_verify` filter; README.md has an example.
+
+= What happens when a campaign is fully reserved? =
+
+It stays on the list with "All items have been accounted for at this time" until its sign-ups close. If no close time is set, it stays until the event's date and time. After that it leaves the list.
+
+= Does deleting the plugin delete my data? =
+
+Only if you turned on "Delete data on uninstall" in Settings. That requires a warning tick and typing DELETE. The Event List page itself is never deleted.
+
+== Changelog ==
+
+= 1.0.0 =
+* First release. See CHANGELOG.md for details.
+
+== Upgrade Notice ==
+
+= 1.0.0 =
+First release.

@@ -10,7 +10,7 @@ Every effort has been made to write it safely (see *Security* below), but new vu
 
 The plugin stores the names, email addresses and phone numbers people enter. You are responsible for handling them under the privacy laws that apply to you.
 
-**Found a security problem?** Please report it privately by email to **sysop@maddogproductions.online**, not in a public GitHub issue. See [SECURITY.md](SECURITY.md).
+**Found a security problem?** Please report it privately, by email to **sysop@maddogproductions.online** or through GitHub's private *Report a vulnerability* form, not in a public issue. See [SECURITY.md](SECURITY.md).
 
 ## Features
 
@@ -18,9 +18,9 @@ The plugin stores the names, email addresses and phone numbers people enter. You
 - **Sign-up window**: before *Sign-ups open* the campaign is listed with "Sign-ups open <date>" instead of its items, and from *Sign-ups close* (or, when that is blank, from the event date and time) it shows "Sign-ups for this campaign are closed" instead of its items. A fully reserved campaign shows the all-reserved message. A campaign leaves the list once both its event date and time and its sign-ups close time have passed; with nothing listed the page says *"There are no active events at this time."* (editable in Settings). The server refuses a reservation outside the window, both before writing and inside the atomic database update, so a form loaded earlier cannot slip through.
 - **Event List page**: activation creates a page titled *Event List* holding `[event_list]`. *Event List > Settings* shows it with View and Edit links, and a button re-creates it if it was deleted. An existing page's content is never changed.
 - **Items** have a name, description, optional https thumbnail image URL, quantity needed (1 to 1,000,000) and display order.
-- **Public list** (shortcode `[event_list]`): a numbered table per campaign, under its date, time, place, description and Event Details link, with **#, Item, Description, Image, Qty needed** (still needed of total) and a **Reserve** button. A fully reserved item shows a disabled **All Reserved** button. When every item of a campaign is reserved, or there are no open campaigns, the list is replaced by the message set in Settings (default *"All items have been accounted for at this time. Thank you!"*).
+- **Public list** (shortcode `[event_list]`): a numbered table per campaign, under its date, time, place, description and Event Details link, with **#, Item, Description, Image, Qty needed** (still needed of total) and a **Reserve** button. A fully reserved item shows a disabled **All Reserved** button. When every item of a campaign is reserved, its table is replaced by the all-reserved message (default *"All items have been accounted for at this time. Thank you!"*); when no campaign is listed, the page shows the no-active-events message (default *"There are no active events at this time."*). Both are set in Settings.
 - **Reserve form**: the item, a quantity (1 up to what is left, and never more than the maximum per reservation), **Name**, **Email** and **Phone**, a **consent** box and **Submit**. After submitting, a **confirmation** page shows the campaign, item, quantity and a confirmation code.
-- **Settings** (*Event List > Settings*, administrators only): require login (Subscriber or higher) to reserve, or not; require email and/or phone; the site-wide maximum per reservation (1 to 1,000,000); reservations per visitor per hour; the all-reserved message; delete data on uninstall. Also the Event List page and every campaign's shortcode. Includes the disclaimer, an **Installation health** check and recent activity.
+- **Settings** (*Event List > Settings*, administrators only): require login (Subscriber or higher) to reserve, or not; require email and/or phone; the site-wide maximum per reservation (1 to 1,000,000); reservations per visitor per hour; the all-reserved and no-active-events messages; delete data on uninstall. Also the Event List page and every campaign's shortcode. Includes the disclaimer, an **Installation health** check and recent activity.
 - **Reservations Report**: filter by campaign, status or a search, see totals, **cancel** a reservation (its quantity becomes available again) and **download CSV**.
 - **Privacy tools**: reservations appear in *Tools > Export Personal Data* and *Erase Personal Data* (looked up by email), and a suggested paragraph is added to the privacy policy guide.
 
@@ -60,7 +60,7 @@ When you add a file to the plugin, add it to `WPEL_Health::MANIFEST` in `include
 
 | Shortcode | Shows |
 | --- | --- |
-| `[event_list]` | Every open campaign (status Open, sign-ups not closed), soonest first |
+| `[event_list]` | Every campaign with status Open, soonest first, until both its event date and time and its sign-ups close time have passed |
 | `[event_list campaign="3"]` | Only campaign 3 (`event="3"` also works) |
 
 IDs and ready-made shortcodes are shown on the *Campaigns & Items* screen and in *Settings*. Non-numeric attribute values are ignored.
@@ -106,7 +106,7 @@ add_filter( 'wpel_reserve_verify', function ( $ok, $item_id ) {
 
 ### Reporting a vulnerability
 
-Email **sysop@maddogproductions.online** privately; do not open a public issue. See [SECURITY.md](SECURITY.md).
+Email **sysop@maddogproductions.online**, or use *Security > Report a vulnerability* on the GitHub repository, privately; do not open a public issue. See [SECURITY.md](SECURITY.md).
 
 ### How the plugin is protected
 
@@ -152,6 +152,8 @@ Each exits with code 0 when every check passes. The quantity tests cover the min
 ```
 wp-event-list.php   Plugin bootstrap
 uninstall.php       Uninstall cleanup
+readme.txt          WordPress plugin-directory readme
+CHANGELOG.md        Release history
 includes/           Data, quantity and input rules, reservations, settings, privacy, health check
 admin/              Admin controller and screens
 public/             Shortcode, reserve form handler and views
@@ -161,8 +163,7 @@ tools/              Build script and tests (development only; not in release zip
 
 ## Changelog
 
-### 1.0.0
-- First release.
+See [CHANGELOG.md](CHANGELOG.md). `readme.txt` carries the same information in the WordPress plugin-directory format.
 
 ## License
 

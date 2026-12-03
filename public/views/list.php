@@ -31,9 +31,9 @@ foreach ( $wpel_events as $wpel_ev ) :
 	<section class="wpel-event" aria-labelledby="wpel-event-<?php echo esc_attr( (int) $wpel_ev->id ); ?>">
 		<?php if ( '' !== (string) $wpel_ev->image_url ) : ?>
 			<p class="wpel-campaign-image">
-				<a href="<?php echo esc_url( $wpel_ev->image_url, array( 'https' ) ); ?>" target="_blank" rel="noopener noreferrer">
-					<img src="<?php echo esc_url( $wpel_ev->image_url, array( 'https' ) ); ?>" alt="<?php echo esc_attr( $wpel_ev->title ); ?>" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-					<span class="screen-reader-text"><?php esc_html_e( '(opens the full image in a new tab)', 'wp-event-list' ); ?></span>
+				<a href="<?php echo esc_url( $wpel_ev->image_url, array( 'https' ) ); ?>" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
+					<img src="<?php echo esc_url( $wpel_ev->image_url, array( 'https' ) ); ?>" alt="<?php echo esc_attr( $wpel_ev->title ); ?>" width="160" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+					<span class="wpel-image-hint"><?php esc_html_e( 'View larger', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'wp-event-list' ); ?></span></span>
 				</a>
 			</p>
 		<?php endif; ?>

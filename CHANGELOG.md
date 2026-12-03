@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-03
+
+First release.
+
+### Added
+
+- **Campaigns**, each one being the event itself: name, date and time, place, description, an optional https image (such as a brochure), shown as a thumbnail that opens full size in a new tab, an optional https **Event Details** link (a page or PDF, opening in a new tab), optional **sign-ups open** and **sign-ups close** times in the site time zone, an optional maximum per reservation, and an Open/Closed status.
+- **Items** for each campaign: name, description, an optional https thumbnail, quantity needed (1 to 1,000,000) and display order. After an item is saved, the page returns to a blank **Add an item** form with the cursor in the Item field.
+- **Public list** through `[event_list]` or `[event_list campaign="ID"]`. It is a numbered table (#, Item, Description, Image, Qty needed) with a **Reserve** button, or a disabled **All Reserved** button once an item is taken.
+  - Before sign-ups open, the campaign says when they will.
+  - After sign-ups close, or at the event time if no close time is set, it says they are closed.
+  - A fully reserved campaign says "All items have been accounted for at this time."
+  - With nothing listed, the page says "There are no active events at this time."
+- **Reserve form**: quantity, name, email, phone, a consent checkbox, and a confirmation page with a code.
+- **Event List page**, created on activation. Settings shows it with View and Edit links, a create/repair button, and each campaign's shortcode.
+- **Settings**:
+  - require login to reserve
+  - require email and/or phone
+  - site-wide maximum per reservation (up to 1,000,000)
+  - hourly rate limit
+  - both messages
+  - delete-data-on-uninstall, guarded by a warning tick and the typed word `DELETE`
+  - the disclaimer, an installation health check, and recent activity
+- **Reservations Report**: filters, totals, cancel (the quantity becomes available again), and CSV export.
+- **Roles**: Administrators, Editors, Authors and Contributors can maintain campaigns and items and see the report. Settings are for administrators only.
+- **Privacy**: WordPress personal-data export and erase cover reservations. A suggested privacy-policy paragraph is included.
+- **Bot checks**: a honeypot, a signed minimum fill time, a per-visitor rate limit, and hooks for a CAPTCHA plugin.
+
+### Security
+
+- Strict whole-number quantities, refused rather than coerced.
+- Atomic, conditional database updates, so two people can never take the last item at once.
+- The sign-up window is enforced inside that same update.
+- Prepared SQL, nonces plus capability checks on every change, and escaping on all output.
+- Hard length limits on public fields.
+- Https-only, strictly validated URLs.
+- CSV formula neutralising.
+- Direct-access guards and `.htaccess` deny rules.
+- See [SECURITY.md](SECURITY.md).
+
+[1.0.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.0.0
