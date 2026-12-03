@@ -96,7 +96,7 @@ $wpnl_s = WPNL_Settings::all();
 </form>
 
 <h2><?php esc_html_e( 'Who can do what', 'wp-needs-list' ); ?></h2>
-<p class="description"><?php esc_html_e( 'Administrators, Editors, Authors and Contributors can maintain campaigns, events and items (capability wpnl_manage). The reservations report, which shows names, emails and phone numbers, is limited to Administrators and Editors (wpnl_reports). These settings are for Administrators only. Subscribers can only reserve. Change who holds a capability with any role editor plugin.', 'wp-needs-list' ); ?></p>
+<p class="description"><?php esc_html_e( 'Administrators, Editors, Authors and Contributors can maintain campaigns, events and items (capability wpnl_manage) and open the reservations report, which shows names, emails and phone numbers (wpnl_reports). These settings are for Administrators only. Subscribers can only reserve. Change who holds a capability with any role editor plugin.', 'wp-needs-list' ); ?></p>
 
 <h2><?php esc_html_e( 'Recent activity', 'wp-needs-list' ); ?></h2>
 <table class="widefat striped">

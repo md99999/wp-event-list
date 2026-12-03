@@ -74,11 +74,11 @@ Pages that show the form or a confirmation send `Cache-Control: no-cache` and `R
 | --- | :-: | :-: | :-: |
 | Administrator | ✓ | ✓ | ✓ |
 | Editor | ✓ | ✓ | |
-| Author | ✓ | | |
-| Contributor | ✓ | | |
+| Author | ✓ | ✓ | |
+| Contributor | ✓ | ✓ | |
 | Subscriber | | | |
 
-The report holds visitors' names, emails and phone numbers, so it is kept to Administrators and Editors (least privilege). Settings need `manage_options`. The defaults are granted once, on first activation; change them afterwards with any role editor plugin. Administrators always keep both capabilities.
+The report holds visitors' names, emails and phone numbers; to limit it to fewer roles, remove `wpnl_reports` from them with a role editor plugin. Settings need `manage_options`. The defaults are granted once, on first activation; change them afterwards with any role editor plugin. Administrators always keep both capabilities.
 
 ## Bot protection and CAPTCHA
 

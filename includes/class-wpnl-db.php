@@ -24,16 +24,16 @@ class WPNL_DB {
 	const CAP_REPORTS = 'wpnl_reports';
 
 	/**
-	 * Roles granted each capability. Every staff role can maintain the lists;
-	 * Subscribers cannot. The report holds visitors' personal details, so it
-	 * is kept to Administrators and Editors (least privilege). Plugin settings
-	 * always need manage_options. Grant or revoke with any role editor plugin.
+	 * Roles granted each capability. Every staff role (Administrator, Editor,
+	 * Author, Contributor) can maintain the lists and see the reservations
+	 * report; Subscribers can do neither. Plugin settings always need
+	 * manage_options. Grant or revoke with any role editor plugin.
 	 */
 	const ROLE_CAPS = array(
 		'administrator' => array( 'wpnl_manage', 'wpnl_reports' ),
 		'editor'        => array( 'wpnl_manage', 'wpnl_reports' ),
-		'author'        => array( 'wpnl_manage' ),
-		'contributor'   => array( 'wpnl_manage' ),
+		'author'        => array( 'wpnl_manage', 'wpnl_reports' ),
+		'contributor'   => array( 'wpnl_manage', 'wpnl_reports' ),
 	);
 
 	public static function table( $name ) {
