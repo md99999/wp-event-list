@@ -61,12 +61,13 @@ if ( ! $wpel_is_new && ! $wpel_event ) :
 			<th><?php esc_html_e( 'Sign-ups', 'wp-event-list' ); ?></th>
 			<th><?php esc_html_e( 'Items', 'wp-event-list' ); ?></th>
 			<th><?php esc_html_e( 'Reserved / needed', 'wp-event-list' ); ?></th>
+			<th><?php esc_html_e( 'Attending', 'wp-event-list' ); ?></th>
 			<th><?php esc_html_e( 'Owner', 'wp-event-list' ); ?></th>
 			<th><?php esc_html_e( 'Shortcode', 'wp-event-list' ); ?></th>
 		</tr></thead>
 		<tbody>
 		<?php if ( ! $wpel_events ) : ?>
-			<tr><td colspan="8"><?php echo esc_html( $wpel_archived_view ? __( 'No archived campaigns.', 'wp-event-list' ) : __( 'No campaigns yet. Press "Add Campaign" to create one.', 'wp-event-list' ) ); ?></td></tr>
+			<tr><td colspan="9"><?php echo esc_html( $wpel_archived_view ? __( 'No archived campaigns.', 'wp-event-list' ) : __( 'No campaigns yet. Press "Add Campaign" to create one.', 'wp-event-list' ) ); ?></td></tr>
 		<?php endif; ?>
 		<?php foreach ( $wpel_events as $wpel_ev ) : ?>
 			<?php
@@ -88,6 +89,7 @@ if ( ! $wpel_is_new && ! $wpel_event ) :
 				<td><span class="wpel-status wpel-status-<?php echo esc_attr( 'archived' === $wpel_ev->status ? 'archived' : ( 'open' === $wpel_w ? 'open' : 'closed' ) ); ?>"><?php echo esc_html( $wpel_w_text ); ?></span></td>
 				<td><?php echo esc_html( number_format_i18n( (int) $wpel_ev->item_count ) ); ?></td>
 				<td><?php echo esc_html( number_format_i18n( (int) $wpel_ev->total_reserved ) . ' / ' . number_format_i18n( (int) $wpel_ev->total_needed ) ); ?></td>
+				<td><?php echo esc_html( WPEL_Attendees::enabled( $wpel_ev ) ? number_format_i18n( (int) $wpel_ev->attending ) : '—' ); ?></td>
 				<td><?php echo esc_html( WPEL_Access::owner_name( $wpel_ev ) ); ?></td>
 				<td><code>[event_list campaign="<?php echo esc_html( (int) $wpel_ev->id ); ?>"]</code></td>
 			</tr>
@@ -101,6 +103,8 @@ endif;
 /* --------------------------------------------------------- Campaign form. */
 $wpel_eid  = $wpel_event ? (int) $wpel_event->id : 0;
 $wpel_kept = WPEL_Admin::kept_input( 'event' );
+// Checkbox: after a refused save, ticked only if it was posted as "1"; otherwise the stored value (off for new).
+$wpel_rsvp_on = $wpel_kept ? ( isset( $wpel_kept['rsvp_enabled'] ) && '1' === $wpel_kept['rsvp_enabled'] ) : WPEL_Attendees::enabled( $wpel_event );
 $wpel_e    = array(
 	'title'               => $wpel_pick( $wpel_kept, 'title', $wpel_event ? $wpel_event->title : '' ),
 	'event_start'         => $wpel_pick( $wpel_kept, 'event_start', $wpel_event ? WPEL_Util::to_input_datetime( $wpel_event->event_start ) : '' ),
@@ -113,6 +117,7 @@ $wpel_e    = array(
 	// New campaigns start at 1; an existing one shows its own value, or blank when it uses the site default.
 	'max_per_reservation' => $wpel_pick( $wpel_kept, 'max_per_reservation', $wpel_event ? ( (int) $wpel_event->max_per_reservation > 0 ? (string) (int) $wpel_event->max_per_reservation : '' ) : '1' ),
 	'status'              => $wpel_pick( $wpel_kept, 'status', $wpel_event ? $wpel_event->status : 'open' ),
+	'rsvp_max'            => $wpel_pick( $wpel_kept, 'rsvp_max', $wpel_event ? (string) WPEL_Attendees::party_max( $wpel_event ) : (string) WPEL_Attendees::PARTY_DEFAULT ),
 	'owner_id'            => $wpel_pick( $wpel_kept, 'owner_id', $wpel_event ? (string) (int) $wpel_event->owner_id : (string) get_current_user_id() ),
 );
 ?>
@@ -211,6 +216,25 @@ $wpel_e    = array(
 					<p class="description"><?php esc_html_e( 'An Administrator or Editor can give this campaign to someone else.', 'wp-event-list' ); ?></p>
 				<?php endif; ?>
 			</td>
+		</tr>
+	</table>
+
+	<h2 id="wpel-rsvp"><?php esc_html_e( 'Sign up to Attend', 'wp-event-list' ); ?></h2>
+	<p class="description"><?php esc_html_e( 'Optional. Lets people say they are coming, and how many, without bringing anything. A campaign with this on and no items is an attend-only event. Sign-ups follow the same open and close times as above.', 'wp-event-list' ); ?></p>
+	<table class="form-table" role="presentation">
+		<tr>
+			<th scope="row"><?php esc_html_e( 'Enable Sign up to Attend', 'wp-event-list' ); ?></th>
+			<td><label for="wpel-rsvp-on"><input type="checkbox" id="wpel-rsvp-on" name="wpel[rsvp_enabled]" value="1" <?php checked( $wpel_rsvp_on ); ?>> <?php esc_html_e( 'Show a "Sign up to Attend" button for this campaign', 'wp-event-list' ); ?></label></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="wpel-rsvp-max"><?php esc_html_e( 'Most people per sign-up', 'wp-event-list' ); ?></label></th>
+			<td><input type="number" id="wpel-rsvp-max" name="wpel[rsvp_max]" min="1" max="<?php echo esc_attr( WPEL_Attendees::PARTY_CAP ); ?>" step="1" class="small-text" value="<?php echo esc_attr( $wpel_e['rsvp_max'] ); ?>">
+				<p class="description">
+					<?php
+					/* translators: 1: largest value allowed, 2: default */
+					echo esc_html( sprintf( __( 'The largest party one person may sign up, 1 to %1$s. Blank uses %2$s.', 'wp-event-list' ), number_format_i18n( WPEL_Attendees::PARTY_CAP ), number_format_i18n( WPEL_Attendees::PARTY_DEFAULT ) ) );
+					?>
+				</p></td>
 		</tr>
 	</table>
 	<?php submit_button( $wpel_event ? __( 'Save Campaign', 'wp-event-list' ) : __( 'Create Campaign', 'wp-event-list' ) ); ?>
@@ -344,7 +368,23 @@ $wpel_jump = 'item' === WPEL_Util::get( 'jump' );
 <?php
 $wpel_is_archived = 'archived' === $wpel_event->status;
 $wpel_res_count   = WPEL_Data::reservation_count( $wpel_eid );
+$wpel_att_count   = WPEL_Attendees::count_for( $wpel_eid );
+$wpel_reports     = current_user_can( WPEL_DB::CAP_REPORTS );
 ?>
+<h2 id="wpel-attendance"><?php esc_html_e( 'Attendance and check-in', 'wp-event-list' ); ?></h2>
+<p>
+	<?php
+	/* translators: 1: number of people attending, 2: number of sign-ups */
+	echo esc_html( sprintf( __( 'Signed up to attend: %1$s people (%2$s sign-ups, including cancelled).', 'wp-event-list' ), number_format_i18n( WPEL_Attendees::headcount( $wpel_eid ) ), number_format_i18n( $wpel_att_count ) ) );
+	?>
+</p>
+<?php if ( $wpel_reports ) : ?>
+	<p>
+		<a class="button" href="<?php echo esc_url( WPEL_Admin::url( 'wpel-attendees', array( 'event_id' => $wpel_eid ) ) ); ?>"><?php esc_html_e( 'Attendees report', 'wp-event-list' ); ?></a>
+		<a class="button" href="<?php echo esc_url( WPEL_Admin::url( 'wpel-checkin', array( 'event_id' => $wpel_eid ) ) ); ?>"><?php esc_html_e( 'Printable check-in sheet', 'wp-event-list' ); ?></a>
+	</p>
+<?php endif; ?>
+
 <h2 id="wpel-duplicate"><?php esc_html_e( 'Duplicate', 'wp-event-list' ); ?></h2>
 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 	<?php WPEL_Admin::form_fields( 'wpel_duplicate_event', $wpel_eid ); ?>
@@ -359,10 +399,10 @@ $wpel_res_count   = WPEL_Data::reservation_count( $wpel_eid );
 		<p class="description"><?php esc_html_e( 'Archive a campaign once it is over: it disappears from the Event List page and moves to the Archived list. Its items and reservations are kept, and you can restore it at any time.', 'wp-event-list' ); ?></p>
 		<?php submit_button( __( 'Archive Campaign', 'wp-event-list' ), 'secondary', 'submit', false ); ?>
 	</form>
-	<?php if ( 0 === $wpel_res_count ) : ?>
+	<?php if ( 0 === $wpel_res_count && 0 === $wpel_att_count ) : ?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return window.confirm(this.dataset.confirm);" data-confirm="<?php echo esc_attr__( 'Delete this campaign and all its items? This cannot be undone.', 'wp-event-list' ); ?>">
 			<?php WPEL_Admin::form_fields( 'wpel_delete_event', $wpel_eid ); ?>
-			<p class="description"><?php esc_html_e( 'Nobody has reserved anything yet, so this campaign can be deleted straight away.', 'wp-event-list' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Nobody has reserved anything or signed up to attend yet, so this campaign can be deleted straight away.', 'wp-event-list' ); ?></p>
 			<?php submit_button( __( 'Delete Campaign', 'wp-event-list' ), 'delete', 'submit', false ); ?>
 		</form>
 	<?php endif; ?>
@@ -377,8 +417,8 @@ $wpel_res_count   = WPEL_Data::reservation_count( $wpel_eid );
 			<h3><?php esc_html_e( 'Delete permanently', 'wp-event-list' ); ?></h3>
 			<p>
 				<?php
-				/* translators: 1: number of items, 2: number of reservations */
-				echo esc_html( sprintf( __( 'This deletes the campaign, its %1$s items and its %2$s reservations, including the names, emails and phone numbers people gave. It cannot be undone.', 'wp-event-list' ), number_format_i18n( count( $wpel_items ) ), number_format_i18n( $wpel_res_count ) ) );
+				/* translators: 1: number of items, 2: number of reservations, 3: number of attendance sign-ups */
+				echo esc_html( sprintf( __( 'This deletes the campaign, its %1$s items, its %2$s reservations and its %3$s attendance sign-ups, including the names, emails and phone numbers people gave. It cannot be undone.', 'wp-event-list' ), number_format_i18n( count( $wpel_items ) ), number_format_i18n( $wpel_res_count ), number_format_i18n( $wpel_att_count ) ) );
 				?>
 			</p>
 			<?php if ( $wpel_res_count > 0 ) : ?>
@@ -389,12 +429,20 @@ $wpel_res_count   = WPEL_Data::reservation_count( $wpel_eid );
 						<button type="submit" class="button"><?php esc_html_e( 'Download CSV', 'wp-event-list' ); ?></button></p>
 				</form>
 			<?php endif; ?>
+			<?php if ( $wpel_att_count > 0 ) : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<?php WPEL_Admin::form_fields( 'wpel_export_attendees' ); ?>
+					<input type="hidden" name="wpel[event_id]" value="<?php echo esc_attr( $wpel_eid ); ?>">
+					<p><strong><?php esc_html_e( 'Step 1 (recommended):', 'wp-event-list' ); ?></strong> <?php esc_html_e( 'keep a copy of the attendance sign-ups.', 'wp-event-list' ); ?>
+						<button type="submit" class="button"><?php esc_html_e( 'Download attendees CSV', 'wp-event-list' ); ?></button></p>
+				</form>
+			<?php endif; ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return window.confirm(this.dataset.confirm);" data-confirm="<?php echo esc_attr__( 'Delete this campaign, its items and all its reservations permanently?', 'wp-event-list' ); ?>">
 				<?php WPEL_Admin::form_fields( 'wpel_purge_event', $wpel_eid ); ?>
-				<?php if ( $wpel_res_count > 0 ) : ?>
+				<?php if ( $wpel_res_count > 0 || $wpel_att_count > 0 ) : ?>
 					<p><strong><?php esc_html_e( 'Step 2:', 'wp-event-list' ); ?></strong></p>
 				<?php endif; ?>
-				<p><label><input type="checkbox" name="wpel[purge_ack]" value="1" required> <?php esc_html_e( 'I understand this permanently deletes this campaign, its items and its reservations.', 'wp-event-list' ); ?></label></p>
+				<p><label><input type="checkbox" name="wpel[purge_ack]" value="1" required> <?php esc_html_e( 'I understand this permanently deletes this campaign, its items, its reservations and its attendance sign-ups.', 'wp-event-list' ); ?></label></p>
 				<p><label for="wpel-purge-phrase"><?php esc_html_e( 'Type DELETE to confirm:', 'wp-event-list' ); ?></label>
 					<input type="text" id="wpel-purge-phrase" name="wpel[purge_phrase]" class="regular-text" autocomplete="off" required maxlength="20" pattern="DELETE"></p>
 				<?php submit_button( __( 'Delete Permanently', 'wp-event-list' ), 'delete', 'submit', false ); ?>

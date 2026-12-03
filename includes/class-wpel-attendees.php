@@ -1,0 +1,237 @@
+<?php
+/**
+ * Sign up to Attend: people who say they are coming to a campaign's event,
+ * with how many people are in their party. Separate from item reservations,
+ * so a visitor can attend, reserve items, or both, and a campaign can be
+ * attend-only (no items at all).
+ *
+ * Concurrency: sign_up() never checks the campaign and then inserts in two
+ * steps. It runs one INSERT ... SELECT whose SELECT reads the campaign row
+ * with every condition (open, Sign up to Attend on, inside the sign-up
+ * window), so a campaign closed a moment earlier inserts 0 rows and the
+ * visitor is told sign-ups are closed.
+ *
+ * @package WPEventList
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class WPEL_Attendees {
+
+	const STATUSES = array( 'active', 'cancelled' );
+
+	/** Largest party one sign-up may bring, whatever a campaign is set to. */
+	const PARTY_CAP = 1000;
+
+	/** Party size limit for a new campaign, or when the stored value is out of range. */
+	const PARTY_DEFAULT = 10;
+
+	/** Most rows the report shows or exports in one go. */
+	const REPORT_LIMIT = 5000;
+
+	/** Is Sign up to Attend switched on for this campaign? Only the stored integer 1 counts. */
+	public static function enabled( $event ) {
+		return $event && 1 === (int) $event->rsvp_enabled;
+	}
+
+	/** Most people one sign-up may bring for this campaign: 1 to PARTY_CAP. */
+	public static function party_max( $event ) {
+		$n = $event ? (int) $event->rsvp_max : 0;
+		return ( $n >= 1 && $n <= self::PARTY_CAP ) ? $n : self::PARTY_DEFAULT;
+	}
+
+	/**
+	 * Admin "most people per sign-up": a whole number from 1 to PARTY_CAP.
+	 *
+	 * @return int|null Null when refused.
+	 */
+	public static function admin_party_max( $raw ) {
+		$n = WPEL_Qty::admin_amount( $raw );
+		return ( null === $n || $n > self::PARTY_CAP ) ? null : $n;
+	}
+
+	/** Why people cannot sign up to attend right now, or '' when they can. */
+	public static function closed_reason( $event, $now = null ) {
+		if ( ! self::enabled( $event ) ) {
+			return __( 'Sign up to Attend is not available for this event.', 'wp-event-list' );
+		}
+		return WPEL_Data::closed_reason( $event, $now );
+	}
+
+	/**
+	 * Sign someone up to attend.
+	 *
+	 * @param int   $event_id Campaign id.
+	 * @param int   $party    Already validated by WPEL_Qty::check_reserve(); re-checked here.
+	 * @param array $person   name, email, phone (already validated by WPEL_Input).
+	 * @return array|WP_Error [ id, confirmation ] on success.
+	 */
+	public static function sign_up( $event_id, $party, array $person ) {
+		global $wpdb;
+		$event_id = (int) $event_id;
+		$party    = (int) $party;
+		$event    = $event_id > 0 ? WPEL_Data::event( $event_id ) : null;
+		// Defence in depth: the caller validated, but this is the write path.
+		if ( ! $event || $party < 1 || $party > self::party_max( $event ) ) {
+			return new WP_Error( 'wpel_party', __( 'That number of people is not valid.', 'wp-event-list' ) );
+		}
+		$reason = self::closed_reason( $event );
+		if ( '' !== $reason ) {
+			return new WP_Error( 'wpel_closed', $reason );
+		}
+
+		$a    = WPEL_DB::table( 'attendees' );
+		$e    = WPEL_DB::table( 'events' );
+		$now  = WPEL_Util::now();
+		$code = WPEL_Util::random_code( 10 );
+		$user = is_user_logged_in() ? (int) get_current_user_id() : 0;
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from the whitelist.
+		$rows = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO $a ( event_id, party_size, name, email, phone, user_id, confirmation, status, consent_at, created_at )
+				SELECT e.id, %d, %s, %s, %s, %d, %s, 'active', %s, %s FROM $e e
+				WHERE e.id = %d
+				  AND e.status = 'open'
+				  AND e.rsvp_enabled = 1
+				  AND %d <= e.rsvp_max
+				  AND ( e.signup_open IS NULL OR e.signup_open <= %s )
+				  AND COALESCE( e.signup_close, e.event_start ) > %s",
+				$party,
+				(string) $person['name'],
+				(string) $person['email'],
+				(string) $person['phone'],
+				$user,
+				$code,
+				$now,
+				$now,
+				$event_id,
+				$party,
+				$now,
+				$now
+			)
+		);
+		// phpcs:enable
+		if ( false === $rows ) {
+			return new WP_Error( 'wpel_db', __( 'Your sign-up could not be saved. Please try again.', 'wp-event-list' ) );
+		}
+		if ( 1 !== (int) $rows ) {
+			// The campaign changed between the check above and the insert.
+			$reason = self::closed_reason( WPEL_Data::event( $event_id ) );
+			return new WP_Error( 'wpel_closed', '' !== $reason ? $reason : __( 'The event changed while you were filling in the form. Please check the number of people and try again.', 'wp-event-list' ) );
+		}
+		$id = (int) $wpdb->insert_id;
+		WPEL_Audit::log( 'attend', 'attendee', $id, 'event ' . $event_id . ' x' . $party );
+		return array(
+			'id'           => $id,
+			'confirmation' => $code,
+		);
+	}
+
+	public static function get( $id ) {
+		global $wpdb;
+		$a = WPEL_DB::table( 'attendees' );
+		$e = WPEL_DB::table( 'events' );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $wpdb->get_row( $wpdb->prepare( "SELECT a.*, e.title AS event_title, e.event_start, e.location FROM $a a LEFT JOIN $e e ON e.id = a.event_id WHERE a.id = %d", (int) $id ) );
+	}
+
+	/**
+	 * Cancel a sign-up. Conditional on status, so a double click or two admins
+	 * at once cancel it only once. Owner rules apply.
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function cancel( $id ) {
+		global $wpdb;
+		$a   = WPEL_DB::table( 'attendees' );
+		$id  = WPEL_Util::id( $id );
+		$row = $id ? $wpdb->get_row( $wpdb->prepare( "SELECT id, event_id, party_size, status FROM $a WHERE id = %d", $id ) ) : null; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! $row || 'active' !== $row->status || ! WPEL_Data::own_event( (int) $row->event_id ) ) {
+			return new WP_Error( 'wpel_state', __( 'That sign-up is not active.', 'wp-event-list' ) );
+		}
+		$ok = $wpdb->query( $wpdb->prepare( "UPDATE $a SET status = 'cancelled', cancelled_at = %s, cancelled_by = %d WHERE id = %d AND status = 'active'", WPEL_Util::now(), get_current_user_id(), $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( 1 !== (int) $ok ) {
+			return new WP_Error( 'wpel_db', __( 'The sign-up could not be cancelled. Reload the report and try again.', 'wp-event-list' ) );
+		}
+		WPEL_Audit::log( 'attend_cancel', 'attendee', $id, 'event ' . (int) $row->event_id . ' x' . (int) $row->party_size );
+		return true;
+	}
+
+	/** Sign-ups (any status) recorded for a campaign. */
+	public static function count_for( $event_id ) {
+		global $wpdb;
+		$a = WPEL_DB::table( 'attendees' );
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $a WHERE event_id = %d", (int) $event_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/** People actively signed up to attend a campaign (sum of party sizes). */
+	public static function headcount( $event_id ) {
+		global $wpdb;
+		$a = WPEL_DB::table( 'attendees' );
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE( SUM( party_size ), 0 ) FROM $a WHERE event_id = %d AND status = 'active'", (int) $event_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * Report rows.
+	 *
+	 * @param array $f event_id (campaign, int), status ('' | active | cancelled), search (string).
+	 */
+	public static function report( array $f ) {
+		global $wpdb;
+		$a     = WPEL_DB::table( 'attendees' );
+		$e     = WPEL_DB::table( 'events' );
+		$where = array( '1=1' );
+		$args  = array();
+		$scope = WPEL_Access::scope();
+		if ( 0 !== $scope ) {
+			// Restricted users see only sign-ups for campaigns they own.
+			$where[] = 'e.owner_id = %d';
+			$args[]  = $scope;
+		}
+		if ( ! empty( $f['event_id'] ) ) {
+			$where[] = 'a.event_id = %d';
+			$args[]  = (int) $f['event_id'];
+		}
+		if ( ! empty( $f['status'] ) && in_array( $f['status'], self::STATUSES, true ) ) {
+			$where[] = 'a.status = %s';
+			$args[]  = $f['status'];
+		}
+		if ( isset( $f['search'] ) && '' !== $f['search'] ) {
+			$like    = '%' . $wpdb->esc_like( $f['search'] ) . '%';
+			$where[] = '( a.name LIKE %s OR a.email LIKE %s OR a.phone LIKE %s OR a.confirmation LIKE %s )';
+			array_push( $args, $like, $like, $like, $like );
+		}
+		$args[] = self::REPORT_LIMIT;
+		$sql    = "SELECT a.*, e.title AS event_title, e.event_start, e.location
+			FROM $a a LEFT JOIN $e e ON e.id = a.event_id
+			WHERE " . implode( ' AND ', $where ) . ' ORDER BY a.created_at DESC, a.id DESC LIMIT %d';
+		return $wpdb->get_results( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed fragments with placeholders.
+	}
+
+	/** Report filters from the request, validated (same shape as the reservations report). */
+	public static function filters_from( array $src ) {
+		return WPEL_Reservations::filters_from( $src );
+	}
+
+	/** Stream the report as CSV. Every cell is formula-neutralised. Exits. */
+	public static function export_csv( array $f ) {
+		$rows = self::report( $f );
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Content-Disposition: attachment; filename="event-list-attendees-' . gmdate( 'Y-m-d' ) . '.csv"' );
+		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- UTF-8 BOM so Excel reads accents.
+		fputcsv( $out, array( 'Signed up at', 'Campaign', 'Event date', 'Place', 'People', 'Name', 'Email', 'Phone', 'Confirmation', 'Status', 'Attended' ) );
+		foreach ( $rows as $row ) {
+			$cells = array( $row->created_at, $row->event_title, $row->event_start, $row->location, (int) $row->party_size, $row->name, $row->email, $row->phone, $row->confirmation, $row->status, '' ); // Attended: left blank to tick on the day.
+			fputcsv( $out, array_map( array( 'WPEL_Util', 'csv_safe' ), array_map( 'strval', $cells ) ) );
+		}
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		WPEL_Audit::log( 'export', 'attendee', 0, count( $rows ) . ' rows' );
+		exit;
+	}
+}

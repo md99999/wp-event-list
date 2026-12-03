@@ -32,12 +32,21 @@ class WPEL_Public {
 	/** Query argument that opens one campaign's items from the summary list. */
 	const CAMPAIGN_ARG = 'wpel_campaign';
 
+	/** Query argument that opens a campaign's Sign up to Attend form. */
+	const ATTEND_ARG = 'wpel_attend';
+
+	/** Query argument that carries an attendance confirmation token. */
+	const ATTEND_DONE_ARG = 'wpel_attended';
+
 	/** Confirmation tokens: 32 letters and digits, kept for 30 minutes. */
 	const TOKEN_RE  = '/\A[A-Za-z0-9]{32}\z/';
 	const TOKEN_TTL = 1800;
 
-	/** Result of a failed POST in this request: [ item_id, errors[], values[] ]. */
+	/** Result of a failed reserve POST in this request: [ item_id, errors[], values[] ]. */
 	private static $state = null;
+
+	/** Result of a failed attend POST in this request: [ event_id, errors[], values[] ]. */
+	private static $attend_state = null;
 
 	public static function init() {
 		add_shortcode( self::SHORTCODE, array( __CLASS__, 'shortcode' ) );
@@ -64,12 +73,38 @@ class WPEL_Public {
 		return add_query_arg( self::CAMPAIGN_ARG, (int) $event_id, self::page_url() );
 	}
 
+	/** Link to a campaign's Sign up to Attend form on this page. */
+	public static function attend_url( $event_id, $page = '' ) {
+		$page = '' !== (string) $page ? (string) $page : self::page_url();
+		return add_query_arg( self::ATTEND_ARG, (int) $event_id, $page ) . '#wpel-attend';
+	}
+
+	/**
+	 * Print the consent checkbox. Two sentences: what the details are for, and
+	 * that the visitor has read and agreed to the privacy policy, linked to the
+	 * site's Privacy Policy page (Settings > Privacy) when one is published.
+	 *
+	 * @param string $purpose First sentence (plain text, escaped here).
+	 */
+	public static function consent_field( $purpose ) {
+		$url    = function_exists( 'get_privacy_policy_url' ) ? (string) get_privacy_policy_url() : '';
+		$policy = esc_html__( 'privacy policy', 'wp-event-list' );
+		if ( '' !== $url ) {
+			$policy = '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . $policy . '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'wp-event-list' ) . '</span></a>';
+		}
+		echo '<p class="wpel-field wpel-consent"><label><input type="checkbox" name="wpel_consent" value="1" required> ';
+		echo esc_html( (string) $purpose ) . ' ';
+		/* translators: %s: the words "privacy policy", linked to the site's Privacy Policy page when there is one */
+		echo wp_kses( sprintf( __( 'I have read and agreed to the %s.', 'wp-event-list' ), $policy ), array( 'a' => array( 'href' => true, 'target' => true, 'rel' => true ), 'span' => array( 'class' => true ) ) );
+		echo '</label></p>';
+	}
+
 	/* ---------------------------------------------------------------------
 	 * POST handler.
 	 * ------------------------------------------------------------------ */
 
 	public static function handle() {
-		if ( '' !== WPEL_Util::get( 'wpel_done' ) || '' !== WPEL_Util::get( 'wpel_item' ) ) {
+		if ( '' !== WPEL_Util::get( 'wpel_done' ) || '' !== WPEL_Util::get( 'wpel_item' ) || '' !== WPEL_Util::get( self::ATTEND_ARG ) || '' !== WPEL_Util::get( self::ATTEND_DONE_ARG ) ) {
 			// Pages that show a form or someone's confirmation: never cache them, and
 			// never send the confirmation token on to other sites in a Referer header.
 			nocache_headers();
@@ -77,7 +112,15 @@ class WPEL_Public {
 				header( 'Referrer-Policy: no-referrer' );
 			}
 		}
-		if ( ! WPEL_Util::is_post() || 'reserve' !== WPEL_Util::post( 'wpel_action' ) ) {
+		if ( ! WPEL_Util::is_post() ) {
+			return;
+		}
+		$action = WPEL_Util::post( 'wpel_action' );
+		if ( 'attend' === $action ) {
+			self::handle_attend();
+			return;
+		}
+		if ( 'reserve' !== $action ) {
 			return;
 		}
 		$item_id = WPEL_Util::id( WPEL_Util::post( 'wpel_item' ) );
@@ -197,6 +240,124 @@ class WPEL_Public {
 		exit;
 	}
 
+	/**
+	 * Sign up to Attend POST. The same checks as a reservation, in the same
+	 * order: nonce bound to the campaign, login setting, honeypot, signed time
+	 * stamp bound to the campaign and the form kind, CAPTCHA filter, sign-up
+	 * window, field validation, rate limit, then one conditional insert.
+	 */
+	private static function handle_attend() {
+		$event_id = WPEL_Util::id( WPEL_Util::post( 'wpel_event' ) );
+		$values   = array(
+			'party' => '',
+			'name'  => '',
+			'email' => '',
+			'phone' => '',
+		);
+		$fail     = function ( array $errs ) use ( &$event_id, &$values ) {
+			self::$attend_state = array( $event_id, $errs, $values );
+		};
+
+		$nonce = WPEL_Util::post( '_wpel_nonce' );
+		if ( ! $event_id || ! is_string( $nonce ) || ! wp_verify_nonce( $nonce, 'wpel_attend_' . $event_id ) ) {
+			$fail( array( __( 'This form has expired. Please reload the page and try again.', 'wp-event-list' ) ) );
+			return;
+		}
+		if ( ! self::may_reserve() ) {
+			$fail( array( __( 'Please log in to sign up.', 'wp-event-list' ) ) );
+			return;
+		}
+		if ( ! WPEL_Input::honeypot_ok( WPEL_Util::post( 'wpel_website', null ) ) ) {
+			$fail( array( __( 'Your sign-up could not be submitted.', 'wp-event-list' ) ) );
+			return;
+		}
+		if ( ! WPEL_Input::time_token_ok( WPEL_Util::post( 'wpel_ts' ), $event_id, time(), 'attend' ) ) {
+			$fail( array( __( 'That was quicker than we expected, or the form is too old. Please check your details and press Submit again.', 'wp-event-list' ) ) );
+			return;
+		}
+		/**
+		 * Lets a CAPTCHA plugin veto a Sign up to Attend. Return true to allow, or a
+		 * WP_Error whose message is shown. Pair it with wpel_attend_form_fields.
+		 *
+		 * @param true|WP_Error $ok       Result so far.
+		 * @param int           $event_id Campaign.
+		 */
+		$captcha = apply_filters( 'wpel_attend_verify', true, $event_id );
+		if ( true !== $captcha ) {
+			$fail( is_wp_error( $captcha ) ? $captcha->get_error_messages() : array( __( 'Your sign-up could not be submitted.', 'wp-event-list' ) ) );
+			return;
+		}
+
+		$event  = WPEL_Data::event( $event_id );
+		$reason = WPEL_Attendees::closed_reason( $event );
+		if ( '' !== $reason ) {
+			$fail( array( $reason ) );
+			return;
+		}
+
+		$errors    = array();
+		$cap       = WPEL_Attendees::party_max( $event );
+		$req_email = (bool) WPEL_Settings::get( 'require_email' );
+		$req_phone = (bool) WPEL_Settings::get( 'require_phone' );
+		list( $name, $e_name )   = WPEL_Input::name( WPEL_Util::post( 'wpel_name' ) );
+		list( $email, $e_email ) = WPEL_Input::email( WPEL_Util::post( 'wpel_email' ), $req_email );
+		list( $phone, $e_phone ) = WPEL_Input::phone( WPEL_Util::post( 'wpel_phone' ), $req_phone );
+		// Same hardened parser as a reservation quantity: 1-7 ASCII digits, then 1..cap.
+		$check = WPEL_Qty::check_reserve( WPEL_Util::post( 'wpel_party' ), $cap, $cap );
+
+		$values = array(
+			'party' => $check['qty'] ? (string) $check['qty'] : '',
+			'name'  => $name,
+			'email' => $email,
+			'phone' => $phone,
+		);
+		$labels = array(
+			'name'  => __( 'Name', 'wp-event-list' ),
+			'email' => __( 'Email address', 'wp-event-list' ),
+			'phone' => __( 'Phone number', 'wp-event-list' ),
+		);
+		foreach ( array( 'name' => $e_name, 'email' => $e_email, 'phone' => $e_phone ) as $field => $err ) {
+			if ( WPEL_Input::OK !== $err ) {
+				$errors[] = self::field_error( $labels[ $field ], $err, $field );
+			}
+		}
+		if ( WPEL_Qty::OK !== $check['error'] ) {
+			/* translators: %s: largest number of people allowed */
+			$errors[] = sprintf( __( 'Number of people must be a whole number from 1 to %s.', 'wp-event-list' ), number_format_i18n( $cap ) );
+		}
+		if ( ! WPEL_Input::consent( WPEL_Util::post( 'wpel_consent' ) ) ) {
+			$errors[] = __( 'Please tick the box to agree to submit your details.', 'wp-event-list' );
+		}
+		if ( $errors ) {
+			$fail( $errors );
+			return;
+		}
+
+		if ( WPEL_Util::rate_limited( 'attend', (int) WPEL_Settings::get( 'rate_limit' ), HOUR_IN_SECONDS ) ) {
+			$fail( array( __( 'Too many sign-ups from this connection. Please try again later or contact the organisers.', 'wp-event-list' ) ) );
+			return;
+		}
+
+		$result = WPEL_Attendees::sign_up(
+			$event_id,
+			$check['qty'],
+			array(
+				'name'  => $name,
+				'email' => $email,
+				'phone' => $phone,
+			)
+		);
+		if ( is_wp_error( $result ) ) {
+			$fail( $result->get_error_messages() );
+			return;
+		}
+
+		$token = wp_generate_password( 32, false, false );
+		set_transient( 'wpel_aconf_' . $token, (int) $result['id'], self::TOKEN_TTL );
+		wp_safe_redirect( add_query_arg( self::ATTEND_DONE_ARG, $token, self::page_url() ) . '#wpel-confirm' );
+		exit;
+	}
+
 	private static function field_error( $label, $code, $field ) {
 		switch ( $code ) {
 			case WPEL_Input::REQUIRED:
@@ -270,6 +431,40 @@ class WPEL_Public {
 			}
 		}
 
+		$atoken = WPEL_Util::get( self::ATTEND_DONE_ARG );
+		if ( is_string( $atoken ) && preg_match( self::TOKEN_RE, $atoken ) ) {
+			$aid = get_transient( 'wpel_aconf_' . $atoken );
+			$att = $aid ? WPEL_Attendees::get( (int) $aid ) : null;
+			if ( $att ) {
+				$wpel_att  = $att;
+				$wpel_back = $event_id ? self::page_url() : self::campaign_url( (int) $att->event_id );
+				include WPEL_DIR . 'public/views/attend-confirm.php';
+				echo '</div>';
+				return ob_get_clean();
+			}
+		}
+
+		$attend_raw     = WPEL_Util::get( self::ATTEND_ARG );
+		$attend_id      = self::$attend_state ? (int) self::$attend_state[0] : WPEL_Util::id( $attend_raw );
+		$attend_missing = ( '' !== $attend_raw && null !== $attend_raw ) || $attend_id; // Cleared below when the form is shown.
+		if ( $attend_id ) {
+			// Only a campaign the public list shows (open, not finished), and inside a fixed shortcode's campaign.
+			$listed = WPEL_Data::public_events( $attend_id );
+			$event  = $listed ? $listed[0] : null;
+			if ( $event && WPEL_Attendees::enabled( $event ) && ( ! $event_id || (int) $event->id === $event_id ) ) {
+				$wpel_event  = $event;
+				$wpel_state  = self::$attend_state;
+				$wpel_back   = $event_id ? self::page_url() : self::campaign_url( (int) $event->id );
+				$wpel_reason = WPEL_Attendees::closed_reason( $event );
+				$wpel_open   = '' === $wpel_reason;
+				$wpel_cap    = WPEL_Attendees::party_max( $event );
+				$wpel_may    = self::may_reserve();
+				include WPEL_DIR . 'public/views/attend.php';
+				echo '</div>';
+				return ob_get_clean();
+			}
+		}
+
 		$item_id = self::$state ? (int) self::$state[0] : WPEL_Util::id( WPEL_Util::get( 'wpel_item' ) );
 		if ( $item_id ) {
 			$item   = WPEL_Data::item( $item_id );
@@ -293,7 +488,7 @@ class WPEL_Public {
 		$wpel_page   = self::page_url();
 		$wpel_may    = self::may_reserve();
 		$wpel_back   = '';
-		$wpel_notice = '';
+		$wpel_notice = $attend_missing ? __( 'Sign up to Attend is not available for that event. It may have finished or been closed.', 'wp-event-list' ) : '';
 
 		if ( $event_id ) {
 			// The shortcode names one campaign: show its items, as before.

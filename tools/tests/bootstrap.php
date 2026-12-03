@@ -235,6 +235,7 @@ class WPEL_Test_WPDB {
 		'events'       => array(),
 		'items'        => array(),
 		'reservations' => array(),
+		'attendees'    => array(),
 		'audit'        => array(),
 	);
 	public $fail_insert = array(); // Table names whose next insert fails.
@@ -296,6 +297,49 @@ class WPEL_Test_WPDB {
 			$i->updated_at    = $now;
 			return 1;
 		}
+		// Sign up to Attend: INSERT ... SELECT, conditional on the campaign row.
+		if ( 0 === strpos( $sql, 'INSERT INTO wp_wpel_attendees' ) ) {
+			list( $party, $name, $email, $phone, $user, $code, $consent, $created, $eid, $party2, $now_open, $now_close ) = $a;
+			$e = isset( $this->t['events'][ $eid ] ) ? $this->t['events'][ $eid ] : null;
+			if ( ! $e || 'open' !== $e->status || 1 !== (int) $e->rsvp_enabled || ! ( $party2 <= (int) $e->rsvp_max )
+				|| ( null !== $e->signup_open && ! ( $e->signup_open <= $now_open ) )
+				|| ! ( ( null !== $e->signup_close ? $e->signup_close : $e->event_start ) > $now_close ) ) {
+				return 0;
+			}
+			foreach ( $this->t['attendees'] as $r ) {
+				if ( $r->confirmation === $code ) {
+					return false; // UNIQUE KEY confirmation.
+				}
+			}
+			$id                            = count( $this->t['attendees'] ) + 1;
+			$this->t['attendees'][ $id ]   = (object) array(
+				'id'           => $id,
+				'event_id'     => (int) $eid,
+				'party_size'   => (int) $party,
+				'name'         => $name,
+				'email'        => $email,
+				'phone'        => $phone,
+				'user_id'      => $user,
+				'confirmation' => $code,
+				'status'       => 'active',
+				'consent_at'   => $consent,
+				'created_at'   => $created,
+			);
+			$this->insert_id = $id;
+			return 1;
+		}
+		// Cancel an attendance sign-up.
+		if ( 0 === strpos( $sql, "UPDATE wp_wpel_attendees SET status = 'cancelled'" ) ) {
+			list( $now, $by, $id ) = $a;
+			$r = isset( $this->t['attendees'][ $id ] ) ? $this->t['attendees'][ $id ] : null;
+			if ( ! $r || 'active' !== $r->status ) {
+				return 0;
+			}
+			$r->status       = 'cancelled';
+			$r->cancelled_at = $now;
+			$r->cancelled_by = $by;
+			return 1;
+		}
 		// Cancel: reservation status.
 		if ( false !== strpos( $sql, "SET status = 'cancelled'" ) ) {
 			list( $now, $by, $id ) = $a;
@@ -353,6 +397,19 @@ class WPEL_Test_WPDB {
 		}
 		if ( 0 === strpos( $sql, 'SELECT id, item_id, event_id, qty, status FROM wp_wpel_reservations WHERE id = %d FOR UPDATE' ) ) {
 			return isset( $this->t['reservations'][ $a[0] ] ) ? clone $this->t['reservations'][ $a[0] ] : null;
+		}
+		if ( 'SELECT id, event_id, party_size, status FROM wp_wpel_attendees WHERE id = %d' === $sql ) {
+			return isset( $this->t['attendees'][ $a[0] ] ) ? clone $this->t['attendees'][ $a[0] ] : null;
+		}
+		if ( 0 === strpos( $sql, 'SELECT a.*, e.title AS event_title, e.event_start, e.location FROM wp_wpel_attendees a LEFT JOIN wp_wpel_events e ON e.id = a.event_id WHERE a.id = %d' ) ) {
+			$r = isset( $this->t['attendees'][ $a[0] ] ) ? clone $this->t['attendees'][ $a[0] ] : null;
+			if ( $r ) {
+				$e              = $this->t['events'][ $r->event_id ];
+				$r->event_title = $e->title;
+				$r->event_start = $e->event_start;
+				$r->location    = $e->location;
+			}
+			return $r;
 		}
 		throw new LogicException( 'Unknown get_row: ' . $sql );
 	}
@@ -420,6 +477,25 @@ class WPEL_Test_WPDB {
 		}
 		throw new LogicException( 'Unknown get_results: ' . $sql );
 	}
+	public function get_var( $q ) {
+		list( $sql, $a ) = $q;
+		$sql             = preg_replace( '/\s+/', ' ', $sql );
+		if ( preg_match( '/^SELECT COUNT\(\*\) FROM wp_wpel_(reservations|attendees) WHERE event_id = %d$/', $sql, $m ) ) {
+			$n = 0;
+			foreach ( $this->t[ $m[1] ] as $r ) {
+				$n += (int) $r->event_id === (int) $a[0] ? 1 : 0;
+			}
+			return (string) $n;
+		}
+		if ( "SELECT COALESCE( SUM( party_size ), 0 ) FROM wp_wpel_attendees WHERE event_id = %d AND status = 'active'" === $sql ) {
+			$n = 0;
+			foreach ( $this->t['attendees'] as $r ) {
+				$n += ( (int) $r->event_id === (int) $a[0] && 'active' === $r->status ) ? (int) $r->party_size : 0;
+			}
+			return (string) $n;
+		}
+		throw new LogicException( 'Unknown get_var: ' . $sql );
+	}
 	public function delete( $table, array $where, $formats = null ) {
 		$name = $this->name( $table );
 		$n    = 0;
@@ -453,6 +529,8 @@ class WPEL_Test_WPDB {
 				'max_per_reservation' => 0,
 				'status'              => 'open',
 				'owner_id'            => 0,
+				'rsvp_enabled'        => 0,
+				'rsvp_max'            => 10,
 			),
 			$over
 		);
@@ -490,7 +568,7 @@ function wpel_reset( array $settings = array() ) {
 	$GLOBALS['wpel_t']['options']       = array( 'wpel_settings' => array_merge( array( 'max_per_reservation' => 10 ), $settings ) );
 }
 
-foreach ( array( 'util', 'qty', 'input', 'settings', 'access', 'db', 'data', 'reservations' ) as $wpel_f ) {
+foreach ( array( 'util', 'qty', 'input', 'settings', 'access', 'db', 'data', 'reservations', 'attendees' ) as $wpel_f ) {
 	require WPEL_DIR . 'includes/class-wpel-' . $wpel_f . '.php';
 }
 

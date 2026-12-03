@@ -42,7 +42,10 @@
 .wpel .wpel-card-body { flex: 1 1 auto; min-width: 0; }
 .wpel .wpel-card-body .wpel-event-title { margin: 0 0 4px; font-size: 1.25em; }
 .wpel .wpel-card-body p { margin: 0 0 4px; }
-.wpel .wpel-card-action { flex: 0 0 auto; margin: 0; }
+.wpel .wpel-card-action { flex: 0 0 auto; margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: center; }
+.wpel .wpel-btn-attend { background: #047857; border-color: #047857; color: #fff; }
+.wpel .wpel-attend-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; }
+.wpel .wpel-consent a { text-decoration: underline; }
 .wpel .wpel-back { margin: 0 0 12px; }
 .wpel .wpel-notice { padding: 12px 16px; margin: 0 0 16px; border-left: 4px solid #dba617; background: rgba(219,166,23,.1); }
 @media (max-width: 600px) {

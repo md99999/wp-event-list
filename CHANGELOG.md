@@ -2,6 +2,29 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-03
+
+### Added
+
+- **Sign up to Attend.** A per-campaign option, *Enable Sign up to Attend*, off by default, for people to say they are coming without bringing anything. When it is on, the summary card shows a **Sign up to Attend** button under *View items*, and the campaign's items view offers it too. The form takes the number of people (1 up to *Most people per sign-up*, default 10, at most 1,000), name, email, phone and consent, and ends with a confirmation code. A visitor can attend, reserve, or both. Sign-ups are kept in their own table and follow the campaign's open and close times.
+- **Attend-only campaigns.** With Sign up to Attend on and no items, a campaign shows only the Sign up to Attend button, never the all-reserved message.
+- **Attendees Report** (*Event List > Attendees Report*, `wpel_reports`): filter, total headcount, cancel, CSV. The campaigns list has an *Attending* column, and each campaign screen an *Attendance and check-in* section.
+- **Printable check-in sheet** (*Event List > Check-in Sheet*): one campaign's attendees and item reservers sorted by name, with phone, number of people or item, code and a blank **Attended** box, plus blank rows for walk-ins. Prints without the admin menus.
+- Both CSV exports end with a blank **Attended** column.
+- The consent box on every form adds a second sentence, *"I have read and agreed to the privacy policy."*, linked to the site's Privacy Policy page when one is published.
+- README: a *Privacy and cookie policy* section recommending that sites publish one declaring that event registrations may ask for name, email and phone for the purposes of the event.
+
+### Changed
+
+- Duplicate copies the Sign up to Attend settings (never the sign-ups). Deleting a campaign is refused once anyone has signed up to attend; permanent delete removes attendance sign-ups too. Privacy export and erase cover attendance sign-ups. Uninstall with *Delete data* drops the new table.
+- Database version 4: new `wpel_attendees` table and `rsvp_enabled`, `rsvp_max` campaign columns, added on upgrade.
+
+### Security
+
+- The number of people is parsed and bounded exactly like a reserve quantity. The attend form has its own nonce bound to the campaign, the honeypot, a signed time stamp bound to the campaign and the form kind (item and attend stamps are not interchangeable; item stamps are unchanged), the new `wpel_attend_verify` filter, its own rate-limit bucket and the login setting. The row is written by one `INSERT ... SELECT` that re-checks status, switch, sign-up window and party limit in the same statement.
+- Cancelling a sign-up is conditional (once only), nonce-bound to the sign-up and follows *own campaigns only*; so do the Attendees Report, its CSV and the check-in sheet. The printed sheet shows no email addresses.
+- New `tools/tests/attend-test.php` (93 checks).
+
 ## [1.2.1] - 2026-12-03
 
 ### Changed

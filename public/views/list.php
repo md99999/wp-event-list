@@ -30,6 +30,8 @@ endif;
 foreach ( $wpel_events as $wpel_ev ) :
 	$wpel_window = WPEL_Data::window( $wpel_ev );
 	$wpel_items  = 'open' === $wpel_window ? WPEL_Data::items( $wpel_ev->id ) : array();
+	$wpel_rsvp   = WPEL_Attendees::enabled( $wpel_ev );
+	$wpel_only   = $wpel_rsvp && 'open' === $wpel_window && ! $wpel_items; // Attend-only campaign.
 	$wpel_left   = 0;
 	foreach ( $wpel_items as $wpel_it ) {
 		$wpel_left += WPEL_Data::remaining( $wpel_it );
@@ -68,8 +70,19 @@ foreach ( $wpel_events as $wpel_ev ) :
 			</p>
 		<?php endif; ?>
 
+		<?php if ( $wpel_rsvp && 'open' === $wpel_window ) : ?>
+			<p class="wpel-attend-action">
+				<a class="wpel-btn wpel-btn-attend" href="<?php echo esc_url( WPEL_Public::attend_url( (int) $wpel_ev->id, $wpel_page ) ); ?>"><?php esc_html_e( 'Sign up to Attend', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php echo esc_html( $wpel_ev->title ); ?></span></a>
+				<?php if ( ! $wpel_only ) : ?>
+					<span class="description"><?php esc_html_e( 'Coming along? Sign up to attend, reserve an item below, or both.', 'wp-event-list' ); ?></span>
+				<?php endif; ?>
+			</p>
+		<?php endif; ?>
+
 		<?php if ( 'open' !== $wpel_window ) : ?>
 			<div class="wpel-empty wpel-window" role="status"><?php echo esc_html( WPEL_Data::closed_reason( $wpel_ev ) ); ?></div>
+		<?php elseif ( $wpel_only ) : ?>
+			<?php // Attend-only: nothing to reserve, so no table and no "all accounted for" message. ?>
 		<?php elseif ( $wpel_left < 1 ) : ?>
 			<div class="wpel-empty" role="status"><?php echo esc_html( $wpel_empty_msg ); ?></div>
 		<?php else : ?>

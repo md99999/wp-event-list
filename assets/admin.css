@@ -34,3 +34,22 @@
 .wpel-wrap .wpel-order-form { margin: 8px 0 16px; display: flex; gap: 8px; align-items: center; }
 .wpel-wrap .wpel-order-status { color: #646970; }
 .wpel-wrap .wpel-danger h3 { margin-top: 8px; }
+
+/* Check-in sheet (1.3). */
+.wpel-checkin-table { max-width: 1000px; margin-bottom: 16px; }
+.wpel-checkin-table th, .wpel-checkin-table td { padding: 8px 10px; border-bottom: 1px solid #c3c4c7; vertical-align: middle; }
+.wpel-checkin-table .wpel-c-num { width: 2.5em; }
+.wpel-checkin-table .wpel-c-qty { width: 4em; text-align: right; }
+.wpel-checkin-table .wpel-c-box { width: 6em; text-align: center; }
+.wpel-checkin-table .wpel-c-blank td { height: 1.8em; }
+.wpel-box { display: inline-block; width: 18px; height: 18px; border: 2px solid #1d2327; border-radius: 2px; vertical-align: middle; }
+@media print {
+	#adminmenumain, #wpadminbar, #wpfooter, .notice, .wpel-noprint, #screen-meta, #screen-meta-links, .update-nag { display: none !important; }
+	#wpcontent, #wpbody-content { margin: 0 !important; padding: 0 !important; }
+	html.wp-toolbar { padding-top: 0 !important; }
+	.wpel-checkin, .wpel-checkin-table { color: #000; background: #fff; max-width: none; width: 100%; }
+	.wpel-checkin-table { border-collapse: collapse; }
+	.wpel-checkin-table th, .wpel-checkin-table td { border: 1px solid #000; }
+	.wpel-checkin-table tr { page-break-inside: avoid; }
+	.wpel-checkin-table thead { display: table-header-group; }
+}

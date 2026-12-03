@@ -111,10 +111,7 @@ $wpel_req_p  = (bool) WPEL_Settings::get( 'require_phone' );
 			 */
 			do_action( 'wpel_reserve_form_fields', $wpel_item );
 			?>
-			<p class="wpel-field wpel-consent">
-				<label><input type="checkbox" name="wpel_consent" value="1" required>
-					<?php esc_html_e( 'I agree to submit this information so the organisers can contact me about this reservation.', 'wp-event-list' ); ?></label>
-			</p>
+			<?php WPEL_Public::consent_field( __( 'I agree to submit this information so the organisers can contact me about this reservation.', 'wp-event-list' ) ); ?>
 			<p><button type="submit" class="wpel-btn wpel-btn-primary"><?php esc_html_e( 'Submit', 'wp-event-list' ); ?></button></p>
 		</form>
 	<?php endif; ?>

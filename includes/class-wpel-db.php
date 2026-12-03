@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WPEL_DB {
 
 	/** Table names (fixed whitelist: no request value ever reaches a table name). */
-	const TABLES = array( 'events', 'items', 'reservations', 'audit' );
+	const TABLES = array( 'events', 'items', 'reservations', 'attendees', 'audit' );
 
 	/**
 	 * Table used only by the pre-release schema (version 1), where campaigns
@@ -141,6 +141,7 @@ class WPEL_DB {
 		$events  = self::table( 'events' );
 		$items   = self::table( 'items' );
 		$res     = self::table( 'reservations' );
+		$att     = self::table( 'attendees' );
 		$audit   = self::table( 'audit' );
 
 		$sql   = array();
@@ -161,6 +162,8 @@ class WPEL_DB {
   created_by bigint(20) unsigned NOT NULL DEFAULT 0,
   updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
   owner_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  rsvp_enabled tinyint(1) unsigned NOT NULL DEFAULT 0,
+  rsvp_max int(10) unsigned NOT NULL DEFAULT 10,
   PRIMARY KEY  (id),
   KEY status (status),
   KEY event_start (event_start),
@@ -200,6 +203,28 @@ class WPEL_DB {
   PRIMARY KEY  (id),
   UNIQUE KEY confirmation (confirmation),
   KEY item_id (item_id),
+  KEY event_id (event_id),
+  KEY email (email),
+  KEY status (status)
+) $charset;";
+
+		// 1.3: people signing up to attend (no item). party_size is how many people are coming.
+		$sql[] = "CREATE TABLE $att (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  event_id bigint(20) unsigned NOT NULL,
+  party_size int(10) unsigned NOT NULL DEFAULT 1,
+  name varchar(100) NOT NULL,
+  email varchar(100) NOT NULL DEFAULT '',
+  phone varchar(30) NOT NULL DEFAULT '',
+  user_id bigint(20) unsigned NULL,
+  confirmation varchar(16) NOT NULL,
+  status varchar(10) NOT NULL DEFAULT 'active',
+  consent_at datetime NOT NULL,
+  created_at datetime NOT NULL,
+  cancelled_at datetime NULL,
+  cancelled_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY confirmation (confirmation),
   KEY event_id (event_id),
   KEY email (email),
   KEY status (status)
