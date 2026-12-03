@@ -147,12 +147,14 @@ $wpel_e    = array(
 		<tr>
 			<th scope="row"><label for="wpel-cimg"><?php esc_html_e( 'Image URL (optional)', 'wp-event-list' ); ?></label></th>
 			<td><input type="url" id="wpel-cimg" name="wpel[image_url]" class="large-text" maxlength="2048" pattern="https://.+" placeholder="https://" value="<?php echo esc_attr( $wpel_e['image_url'] ); ?>">
-				<p class="description"><?php esc_html_e( 'For example a picture of the brochure or flyer. Shown above the campaign name, and opens full size when clicked. Must start with https://; copy the file URL from your Media Library.', 'wp-event-list' ); ?></p></td>
+				<?php WPEL_Admin::media_button( 'wpel-cimg' ); ?>
+				<p class="description"><?php esc_html_e( 'For example a picture of the brochure or flyer. Shown above the campaign name, and opens full size when clicked. Must start with https://. Paste an address, or press Browse Media Library to pick an image already uploaded to this site.', 'wp-event-list' ); ?></p></td>
 		</tr>
 		<tr>
 			<th scope="row"><label for="wpel-cinfo"><?php esc_html_e( 'Event Details URL (optional)', 'wp-event-list' ); ?></label></th>
 			<td><input type="url" id="wpel-cinfo" name="wpel[info_url]" class="large-text" maxlength="2048" pattern="https://.+" placeholder="https://" value="<?php echo esc_attr( $wpel_e['info_url'] ); ?>">
-				<p class="description"><?php esc_html_e( 'A page or PDF with more information. Shown as an "Event Details" link that opens in a new tab. Must start with https://.', 'wp-event-list' ); ?></p></td>
+				<?php WPEL_Admin::media_button( 'wpel-cinfo' ); ?>
+				<p class="description"><?php esc_html_e( 'A page or PDF with more information. Shown as an "Event Details" link that opens in a new tab. Must start with https://. Paste an address, or press Browse Media Library to pick a file (such as a PDF) already uploaded to this site.', 'wp-event-list' ); ?></p></td>
 		</tr>
 	</table>
 
@@ -346,7 +348,8 @@ $wpel_jump = 'item' === WPEL_Util::get( 'jump' );
 		<tr>
 			<th scope="row"><label for="wpel-iimg"><?php esc_html_e( 'Image URL (optional)', 'wp-event-list' ); ?></label></th>
 			<td><input type="url" id="wpel-iimg" name="wpel[image_url]" class="large-text" maxlength="2048" pattern="https://.+" placeholder="https://" value="<?php echo esc_attr( $wpel_i['image_url'] ); ?>">
-				<p class="description"><?php esc_html_e( 'A thumbnail shown next to the item. Must start with https://. Copy the address of an image in your Media Library, or any https image you have permission to use.', 'wp-event-list' ); ?></p></td>
+				<?php WPEL_Admin::media_button( 'wpel-iimg' ); ?>
+				<p class="description"><?php esc_html_e( 'A thumbnail shown next to the item. Must start with https://. Press Browse Media Library to pick an image already on this site, or paste the address of any https image you have permission to use.', 'wp-event-list' ); ?></p></td>
 		</tr>
 		<tr>
 			<th scope="row"><label for="wpel-iqty"><?php esc_html_e( 'Quantity needed', 'wp-event-list' ); ?> <span class="required">*</span></label></th>

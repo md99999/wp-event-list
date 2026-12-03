@@ -79,8 +79,50 @@ class WPEL_Admin {
 			if ( 'wpel-events' === $page ) {
 				// Item reordering (drag and drop, up/down buttons). No data is passed in; it reads the table.
 				wp_enqueue_script( 'wpel-admin', WPEL_URL . 'assets/admin.js', array(), WPEL_VERSION, true );
+				// "Browse Media Library" buttons: only for users who may use the Media Library.
+				if ( self::can_browse_media() ) {
+					wp_enqueue_media();
+					wp_enqueue_script( 'wpel-media', WPEL_URL . 'assets/media.js', array( 'media-editor' ), WPEL_VERSION, true );
+				}
 			}
 		}
+	}
+
+	/** May the current user pick files from the Media Library? (Contributors cannot, by default.) */
+	public static function can_browse_media() {
+		return current_user_can( 'upload_files' );
+	}
+
+	/** Field ids a "Browse Media Library" button may fill, and the kind of file each offers. */
+	const MEDIA_TARGETS = array(
+		'wpel-cimg'  => 'image',
+		'wpel-cinfo' => 'any',
+		'wpel-iimg'  => 'image',
+	);
+
+	/**
+	 * Print a "Browse Media Library" button for a URL field, with a status line
+	 * for messages. Nothing is printed for users who cannot upload files, or
+	 * for a field id outside MEDIA_TARGETS.
+	 *
+	 * @param string $target Field id.
+	 */
+	public static function media_button( $target ) {
+		if ( ! self::can_browse_media() || ! isset( self::MEDIA_TARGETS[ $target ] ) ) {
+			return;
+		}
+		$kind  = self::MEDIA_TARGETS[ $target ];
+		$title = 'image' === $kind ? __( 'Choose an image', 'wp-event-list' ) : __( 'Choose a file, such as a PDF', 'wp-event-list' );
+		printf(
+			'<button type="button" class="button wpel-media" data-target="%1$s" data-kind="%2$s" data-title="%3$s" data-choose="%4$s" data-not-https="%5$s" data-not-image="%6$s" aria-describedby="%1$s-media-note" aria-controls="%1$s">%7$s</button> <span class="wpel-media-note" id="%1$s-media-note" role="status" aria-live="polite"></span>',
+			esc_attr( $target ),
+			esc_attr( $kind ),
+			esc_attr( $title ),
+			esc_attr__( 'Use this file', 'wp-event-list' ),
+			esc_attr__( 'That file\'s address does not start with https://, so it cannot be used. Turn on HTTPS for the site (Settings > General), or paste an https:// address.', 'wp-event-list' ),
+			esc_attr__( 'Please choose an image file.', 'wp-event-list' ),
+			esc_html__( 'Browse Media Library', 'wp-event-list' )
+		);
 	}
 
 	/** Render the current page from the whitelist. */

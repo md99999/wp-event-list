@@ -55,7 +55,7 @@ class WPEL_Health {
 		'admin/views/events.php', 'admin/views/index.php',
 		'admin/views/partials/', 'admin/views/partials/.htaccess', 'admin/views/partials/health.php',
 		'admin/views/partials/index.php', 'admin/views/reservations.php', 'admin/views/attendees.php', 'admin/views/checkin.php', 'admin/views/settings.php',
-		'assets/', 'assets/.htaccess', 'assets/admin.css', 'assets/admin.js', 'assets/index.php', 'assets/public.css',
+		'assets/', 'assets/.htaccess', 'assets/admin.css', 'assets/admin.js', 'assets/index.php', 'assets/media.js', 'assets/public.css',
 		'includes/', 'includes/.htaccess', 'includes/class-wpel-access.php', 'includes/class-wpel-audit.php',
 		'includes/class-wpel-data.php', 'includes/class-wpel-db.php', 'includes/class-wpel-health.php',
 		'includes/class-wpel-input.php', 'includes/class-wpel-pages.php', 'includes/class-wpel-privacy.php',

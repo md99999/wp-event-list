@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -87,6 +87,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.3.1 =
+* "Browse Media Library" buttons next to the campaign image, Event Details and item image fields.
+
 = 1.3.0 =
 * Sign up to Attend: an optional per-campaign button for people to say they are coming and how many; attend-only campaigns.
 * Attendees Report with total headcount, cancel and CSV.
@@ -113,6 +116,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.3.1 =
+Pick images and PDFs from the Media Library instead of pasting their addresses.
 
 = 1.3.0 =
 Adds Sign up to Attend, an Attendees Report and a printable check-in sheet. Adds a database table; back up first.

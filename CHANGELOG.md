@@ -2,6 +2,18 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-03
+
+### Added
+
+- **Browse Media Library** buttons next to the campaign *Image URL*, *Event Details URL* and item *Image URL* fields. They open the WordPress media window and fill the field with the chosen file's address: images only for the image fields, any file (such as a PDF) for Event Details. Typing or pasting an address still works.
+
+### Security
+
+- The buttons and the media scripts load only for users with `upload_files` (Administrators, Editors and Authors by default; not Contributors, who can still type an address).
+- The button helper prints only for a fixed list of field ids, with every attribute escaped. The script fills only those fields, accepts only https addresses without credentials (a same-site `http://` address is upgraded only when the admin page itself is on https), never builds HTML and writes messages as text.
+- The server's https URL validation is unchanged and still checks every address, however it was entered. New `tools/tests/media-test.php` (35 checks).
+
 ## [1.3.0] - 2026-12-03
 
 ### Added
