@@ -12,7 +12,7 @@ Please do not post the details anywhere public until a fixed version has been re
 
 - what the problem is, and what an attacker could do with it
 - the steps to reproduce it, ideally with the exact request, form or shortcode page involved
-- the plugin version (shown on the Plugins screen and in *Needs List > Settings > Installation health*)
+- the plugin version (shown on the Plugins screen and in *Event List > Settings > Installation health*)
 - WordPress and PHP versions, the web server and anything unusual about the site
 - whether the attacker needs to be logged in, and with which role
 - any proof-of-concept, patch or suggested fix you have

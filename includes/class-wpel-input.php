@@ -12,14 +12,14 @@
  * these rules are about data quality and abuse; they are not the XSS or SQL
  * defence on their own.
  *
- * @package WPNeedsList
+ * @package WPEventList
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class WPNL_Input {
+class WPEL_Input {
 
 	const NAME_MAX  = 100;
 	const EMAIL_MAX = 100;
@@ -55,9 +55,9 @@ class WPNL_Input {
 		if ( false !== strpbrk( $raw, '<>' ) ) {
 			return array( '', self::INVALID ); // No markup in a name, email or phone number.
 		}
-		$value = WPNL_Util::strip_controls( sanitize_text_field( $raw ) );
+		$value = WPEL_Util::strip_controls( sanitize_text_field( $raw ) );
 		$value = trim( $value );
-		if ( WPNL_Util::len( $value ) > $max ) {
+		if ( WPEL_Util::len( $value ) > $max ) {
 			return array( '', self::TOO_LONG );
 		}
 		return array( $value, self::OK );
@@ -136,7 +136,7 @@ class WPNL_Input {
 	 */
 	public static function time_token( $time, $item_id ) {
 		$time = (int) $time;
-		return $time . '.' . substr( wp_hash( 'wpnl_ts|' . $time . '|' . (int) $item_id ), 0, 20 );
+		return $time . '.' . substr( wp_hash( 'wpel_ts|' . $time . '|' . (int) $item_id ), 0, 20 );
 	}
 
 	/**

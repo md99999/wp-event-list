@@ -21,18 +21,18 @@
  * admin's per-reservation maximum, what is still needed]. That check here is
  * for the error message; the decisive check that stops two people taking the
  * last item at the same moment is the conditional UPDATE in
- * WPNL_Reservations::reserve(), which the database runs atomically.
+ * WPEL_Reservations::reserve(), which the database runs atomically.
  *
  * This class has no WordPress dependencies so it can be tested on its own.
  *
- * @package WPNeedsList
+ * @package WPEventList
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class WPNL_Qty {
+class WPEL_Qty {
 
 	/** Absolute ceiling for any quantity anywhere in the plugin. */
 	const HARD_MAX = 1000000;

@@ -1,4 +1,4 @@
-# WP Needs List plugin hardening (Apache). Every PHP file in this plugin is
+# WP Event List plugin hardening (Apache). Every PHP file in this plugin is
 # loaded by WordPress, never requested directly, so direct requests are denied.
 # nginx ignores this file; see README.md for the equivalent nginx rules.
 Options -Indexes

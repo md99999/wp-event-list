@@ -1,6 +1,6 @@
-# WP Needs List
+# WP Event List
 
-A WordPress plugin for event sign-up "needs lists", like an Angel Tree or a covered dish supper. Staff list the items an event needs and how many of each; visitors reserve what they will bring with their name and contact details, and the list counts down until everything is accounted for.
+A WordPress plugin for event sign-up lists, like an Angel Tree or a covered dish supper. Staff list the items an event needs and how many of each; visitors reserve what they will bring with their name and contact details, and the list counts down until everything is accounted for.
 
 ## Disclaimer: install and run at your own risk
 
@@ -14,12 +14,12 @@ The plugin stores the names, email addresses and phone numbers people enter. You
 
 ## Features
 
-- **Campaigns** group events under one label, such as *Angel Tree* or *Covered Dish Supper*. Several campaigns and events can run at once. Unticking a campaign's *Active* box hides all of its events.
+- **Campaigns** group events under one label, such as *Angel Tree* or *Covered Dish Supper*, with an optional description and an optional https **image** (for example the campaign brochure or flyer), shown with the campaign name above its events and opening full size when clicked. Several campaigns and events can run at once. Unticking a campaign's *Active* box hides all of its events.
 - **Events** have a name, campaign, date and time, optional location and description, an optional *Sign-ups close* time, an optional per-event *Maximum per reservation*, and an Open / Closed status.
 - **Items** have a name, description, optional https thumbnail image URL, quantity needed (1 to 1,000,000) and display order.
-- **Public list** (shortcode `[needs_list]`): a numbered table per event with **#, Item, Description, Image, Qty needed** (still needed of total) and a **Reserve** button. A fully reserved item shows a disabled **All Reserved** button. When every item of an event is reserved, or there are no open events, the list is replaced by the message set in Settings (default *"All items have been accounted for at this time. Thank you!"*).
+- **Public list** (shortcode `[event_list]`): a numbered table per event with **#, Item, Description, Image, Qty needed** (still needed of total) and a **Reserve** button. A fully reserved item shows a disabled **All Reserved** button. When every item of an event is reserved, or there are no open events, the list is replaced by the message set in Settings (default *"All items have been accounted for at this time. Thank you!"*).
 - **Reserve form**: the item, a quantity (1 up to what is left, and never more than the maximum per reservation), **Name**, **Email** and **Phone**, a **consent** box and **Submit**. After submitting, a **confirmation** page shows the event, item, quantity and a confirmation code.
-- **Settings** (*Needs List > Settings*, administrators only): require login (Subscriber or higher) to reserve, or not; require email and/or phone; the site-wide maximum per reservation (1 to 1,000,000); reservations per visitor per hour; the all-reserved message; delete data on uninstall. Includes the disclaimer, an **Installation health** check and recent activity.
+- **Settings** (*Event List > Settings*, administrators only): require login (Subscriber or higher) to reserve, or not; require email and/or phone; the site-wide maximum per reservation (1 to 1,000,000); reservations per visitor per hour; the all-reserved message; delete data on uninstall. Includes the disclaimer, an **Installation health** check and recent activity.
 - **Reservations Report**: filter by campaign, event, status or a search, see totals, **cancel** a reservation (its quantity becomes available again) and **download CSV**.
 - **Privacy tools**: reservations appear in *Tools > Export Personal Data* and *Erase Personal Data* (looked up by email), and a suggested paragraph is added to the privacy policy guide.
 
@@ -31,46 +31,46 @@ The plugin stores the names, email addresses and phone numbers people enter. You
 
 ## Installation
 
-> **Do not install GitHub's "Download ZIP" or a git clone directly.** GitHub names the folder after the branch (`wp-needs-list-main`), so a later proper install becomes a *second copy*, and the download carries development files (a clone also carries `.git`) into your web root. Use a release zip, or build one as below.
+> **Do not install GitHub's "Download ZIP" or a git clone directly.** GitHub names the folder after the branch (`wp-event-list-main`), so a later proper install becomes a *second copy*, and the download carries development files (a clone also carries `.git`) into your web root. Use a release zip, or build one as below.
 
-1. *Plugins > Add New > Upload Plugin*, choose `wp-needs-list-<version>.zip`, *Install Now*. (Or unzip it and upload the `wp-needs-list` folder to `wp-content/plugins/`. The folder must be named exactly `wp-needs-list`.)
-2. Activate **WP Needs List**.
-3. Open **Needs List > Settings**. Read the disclaimer, check that *Installation health* says *Nothing to fix*, press **Run web checks** once, and choose your options.
-4. **Needs List > Campaigns**: add a campaign (optional).
-5. **Needs List > Events & Items**: *Add Event*, save it, then add its items.
-6. Put `[needs_list]` (or `[needs_list event="ID"]` / `[needs_list campaign="ID"]`) on a page.
+1. *Plugins > Add New > Upload Plugin*, choose `wp-event-list-<version>.zip`, *Install Now*. (Or unzip it and upload the `wp-event-list` folder to `wp-content/plugins/`. The folder must be named exactly `wp-event-list`.)
+2. Activate **WP Event List**.
+3. Open **Event List > Settings**. Read the disclaimer, check that *Installation health* says *Nothing to fix*, press **Run web checks** once, and choose your options.
+4. **Event List > Campaigns**: add a campaign (optional).
+5. **Event List > Events & Items**: *Add Event*, save it, then add its items.
+6. Put `[event_list]` (or `[event_list event="ID"]` / `[event_list campaign="ID"]`) on a page.
 
-Activation creates these tables (with your site's table prefix, normally `wp_`): `wp_wpnl_campaigns`, `wp_wpnl_events`, `wp_wpnl_items`, `wp_wpnl_reservations`, `wp_wpnl_audit`. All schema SQL is in `includes/class-wpnl-db.php`; the plugin ships no `.sql` files.
+Activation creates these tables (with your site's table prefix, normally `wp_`): `wp_wpel_campaigns`, `wp_wpel_events`, `wp_wpel_items`, `wp_wpel_reservations`, `wp_wpel_audit`. All schema SQL is in `includes/class-wpel-db.php`; the plugin ships no `.sql` files.
 
 ### Building the install zip
 
-There is no build step; the zip just has to hold one folder named `wp-needs-list` without the development files.
+There is no build step; the zip just has to hold one folder named `wp-event-list` without the development files.
 
 ```bash
 # With git (packs the last commit; .gitattributes leaves out tools/ and dot-files)
-git archive --format=zip --prefix=wp-needs-list/ -o ../wp-needs-list-1.0.0.zip HEAD
+git archive --format=zip --prefix=wp-event-list/ -o ../wp-event-list-1.0.0.zip HEAD
 
 # With PHP only (packs the working tree; refuses to build if files and the health-check manifest disagree)
 php tools/build-zip.php
 ```
 
-When you add a file to the plugin, add it to `WPNL_Health::MANIFEST` in `includes/class-wpnl-health.php`.
+When you add a file to the plugin, add it to `WPEL_Health::MANIFEST` in `includes/class-wpel-health.php`.
 
 ## Shortcode
 
 | Shortcode | Shows |
 | --- | --- |
-| `[needs_list]` | Every open event (sign-ups not closed, campaign active), soonest first |
-| `[needs_list campaign="3"]` | Open events of campaign 3 |
-| `[needs_list event="12"]` | Only event 12 |
+| `[event_list]` | Every open event (sign-ups not closed, campaign active), soonest first |
+| `[event_list campaign="3"]` | Open events of campaign 3 |
+| `[event_list event="12"]` | Only event 12 |
 
 IDs are shown on the *Events & Items* and *Campaigns* screens. Non-numeric attribute values are ignored.
 
-Pages that show the form or a confirmation send `Cache-Control: no-cache` and `Referrer-Policy: no-referrer`. If you use a page cache, exclude the needs list page (or at least URLs with `wpnl_item` or `wpnl_done`), because the form carries a nonce and a time stamp.
+Pages that show the form or a confirmation send `Cache-Control: no-cache` and `Referrer-Policy: no-referrer`. If you use a page cache, exclude the event list page (or at least URLs with `wpel_item` or `wpel_done`), because the form carries a nonce and a time stamp.
 
 ## Roles and permissions
 
-| Role | Maintain campaigns, events and items (`wpnl_manage`) | Reservations Report, cancel, CSV (`wpnl_reports`) | Settings |
+| Role | Maintain campaigns, events and items (`wpel_manage`) | Reservations Report, cancel, CSV (`wpel_reports`) | Settings |
 | --- | :-: | :-: | :-: |
 | Administrator | ✓ | ✓ | ✓ |
 | Editor | ✓ | ✓ | |
@@ -78,7 +78,7 @@ Pages that show the form or a confirmation send `Cache-Control: no-cache` and `R
 | Contributor | ✓ | ✓ | |
 | Subscriber | | | |
 
-The report holds visitors' names, emails and phone numbers; to limit it to fewer roles, remove `wpnl_reports` from them with a role editor plugin. Settings need `manage_options`. The defaults are granted once, on first activation; change them afterwards with any role editor plugin. Administrators always keep both capabilities.
+The report holds visitors' names, emails and phone numbers; to limit it to fewer roles, remove `wpel_reports` from them with a role editor plugin. Settings need `manage_options`. The defaults are granted once, on first activation; change them afterwards with any role editor plugin. Administrators always keep both capabilities.
 
 ## Bot protection and CAPTCHA
 
@@ -93,12 +93,12 @@ Site-wide reCAPTCHA plugins usually protect only the forms they know (login, com
 
 ```php
 // Print the widget inside the reserve form, above the consent box.
-add_action( 'wpnl_reserve_form_fields', function ( $item ) {
+add_action( 'wpel_reserve_form_fields', function ( $item ) {
 	echo '<div class="g-recaptcha" data-sitekey="YOUR-SITE-KEY"></div>';
 } );
 
 // Verify it. Return true to allow, or a WP_Error to refuse with that message.
-add_filter( 'wpnl_reserve_verify', function ( $ok, $item_id ) {
+add_filter( 'wpel_reserve_verify', function ( $ok, $item_id ) {
 	return my_recaptcha_passed() ? $ok : new WP_Error( 'captcha', __( 'Please complete the CAPTCHA.' ) );
 }, 10, 2 );
 ```
@@ -111,14 +111,14 @@ Email **sysop@maddogproductions.online** privately; do not open a public issue. 
 
 ### How the plugin is protected
 
-- **Quantity tampering**: the reserve quantity is accepted only as a plain string of 1 to 7 ASCII digits. Negative numbers, `+5`, `-0`, decimals, exponents (`1e3`), hex (`0x1A`), trailing text (`3abc`), appended SQL, arrays (`wpnl_qty[]=`), full-width or Arabic-Indic digits, and overflow-sized numbers are **refused, never coerced**. A valid number must be at least 1 and at most the smallest of: 1,000,000, the event's or site's maximum per reservation, and what is still needed. The admin quantity and maximum fields follow the same rule (1 to 1,000,000), stored maximums are clamped again when read, and `reserve()` re-checks the bounds itself before writing.
+- **Quantity tampering**: the reserve quantity is accepted only as a plain string of 1 to 7 ASCII digits. Negative numbers, `+5`, `-0`, decimals, exponents (`1e3`), hex (`0x1A`), trailing text (`3abc`), appended SQL, arrays (`wpel_qty[]=`), full-width or Arabic-Indic digits, and overflow-sized numbers are **refused, never coerced**. A valid number must be at least 1 and at most the smallest of: 1,000,000, the event's or site's maximum per reservation, and what is still needed. The admin quantity and maximum fields follow the same rule (1 to 1,000,000), stored maximums are clamped again when read, and `reserve()` re-checks the bounds itself before writing.
 - **Race conditions**: a reservation is one conditional `UPDATE ... SET qty_reserved = qty_reserved + q WHERE ... AND qty_reserved + q <= qty_needed` inside a transaction with the reservation insert. InnoDB runs it atomically, so two people can never take the last item at once, and a failed insert rolls the count back. Cancelling is also transactional and conditional, so a double click returns the quantity once. Lowering an item's quantity needed below what is reserved is refused by a conditional `UPDATE` too. Verified with 40 simultaneous processes against MariaDB: exactly the available amount was reserved.
 - **SQL injection**: every query uses `$wpdb->prepare()` or `insert()/update()` with formats; table names come from a fixed whitelist; `LIKE` values go through `esc_like()`.
 - **XSS**: everything is escaped at output (`esc_html`, `esc_attr`, `esc_url`, `esc_textarea`). Names, emails and phones containing `<` or `>` are refused. Admin notices are stored server-side per user, never reflected from the URL. The confirmation page is reached by a random 32-character token, shows no email or phone, and never puts personal data in a URL.
 - **Input length and appending**: each public field has a hard limit (name 100, email 100, phone 30 characters). Over-long input is refused, not silently cut; raw values are size-checked before any regular expression runs; malformed UTF-8 and control characters are refused or removed. Emails must be valid; phones must have 7 to 15 digits with ordinary separators and an optional extension. Admin text is sanitised and capped at its column size.
 - **CSRF and access control**: every form carries a nonce bound to its action (and to the record id for edits, deletes and cancels, and to the item for reservations). Admin actions go through one dispatcher that checks POST, the nonce and the capability before any input is read. Every admin page checks its capability; views are included from a fixed list, so no request value reaches a file path (no path traversal).
 - **Image URLs**: optional, https only, with a host, no credentials, no spaces or quotes, at most 2,048 characters; shown with `referrerpolicy="no-referrer"` and lazy loading. The server never fetches them.
-- **CSV export** is a POST behind a nonce and `wpnl_reports`, and neutralises spreadsheet formula injection (a cell starting with `=`, `+`, `-`, `@`, tab or line break, even after spaces, gets a leading `'`).
+- **CSV export** is a POST behind a nonce and `wpel_reports`, and neutralises spreadsheet formula injection (a cell starting with `=`, `+`, `-`, `@`, tab or line break, even after spaces, gets a leading `'`).
 - **Direct access**: every PHP file exits unless WordPress loaded it, every folder has a `index.php`, PHP folders have a deny-all `.htaccess`, `assets/` serves only CSS, and the top-level `.htaccess` refuses hidden paths and non-asset files on Apache.
 - **Installation health check** (*Settings*): folder name, other copies, `.git`, unexpected files, missing guards, PHP / WordPress / database versions, HTTPS, on-screen PHP errors, tables, InnoDB, schema version; **Run web checks** asks the site whether it serves `README.md` and `.git/HEAD`.
 - **Audit log** of admin changes, reservations, cancellations and exports (no IP addresses stored). A failed audit write goes to the PHP error log with the action name only.
@@ -129,9 +129,9 @@ Email **sysop@maddogproductions.online** privately; do not open a public issue. 
 nginx ignores `.htaccess`. Add rules like these to your server block:
 
 ```nginx
-location ~* ^/wp-content/plugins/wp-needs-list/(.*/)?\. { deny all; }
-location ~* ^/wp-content/plugins/wp-needs-list/tools/ { deny all; }
-location ~* ^/wp-content/plugins/wp-needs-list/.*\.(php|md|txt|json|sql|log|lock|zip)$ { deny all; }
+location ~* ^/wp-content/plugins/wp-event-list/(.*/)?\. { deny all; }
+location ~* ^/wp-content/plugins/wp-event-list/tools/ { deny all; }
+location ~* ^/wp-content/plugins/wp-event-list/.*\.(php|md|txt|json|sql|log|lock|zip)$ { deny all; }
 ```
 
 ## Tests
@@ -150,7 +150,7 @@ Each exits with code 0 when every check passes. The quantity tests cover the min
 ## Directory layout
 
 ```
-wp-needs-list.php   Plugin bootstrap
+wp-event-list.php   Plugin bootstrap
 uninstall.php       Uninstall cleanup
 includes/           Data, quantity and input rules, reservations, settings, privacy, health check
 admin/              Admin controller and screens

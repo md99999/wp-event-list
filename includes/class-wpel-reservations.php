@@ -14,14 +14,14 @@
  * the item is taken. The reservation row is inserted in the same transaction,
  * so a failed insert rolls the count back.
  *
- * @package WPNeedsList
+ * @package WPEventList
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class WPNL_Reservations {
+class WPEL_Reservations {
 
 	const STATUSES = array( 'active', 'cancelled' );
 
@@ -32,8 +32,8 @@ class WPNL_Reservations {
 	 * Reserve $qty of an item.
 	 *
 	 * @param int   $item_id Item id.
-	 * @param int   $qty     Already validated by WPNL_Qty::check_reserve(); re-checked here.
-	 * @param array $person  name, email, phone (already validated by WPNL_Input).
+	 * @param int   $qty     Already validated by WPEL_Qty::check_reserve(); re-checked here.
+	 * @param array $person  name, email, phone (already validated by WPEL_Input).
 	 * @return array|WP_Error [ id, confirmation ] on success.
 	 */
 	public static function reserve( $item_id, $qty, array $person ) {
@@ -41,21 +41,21 @@ class WPNL_Reservations {
 		$item_id = (int) $item_id;
 		$qty     = (int) $qty;
 		// Defence in depth: the caller validated, but this is the write path.
-		if ( $item_id < 1 || $qty < 1 || $qty > WPNL_Qty::HARD_MAX ) {
-			return new WP_Error( 'wpnl_qty', __( 'That quantity is not valid.', 'wp-needs-list' ) );
+		if ( $item_id < 1 || $qty < 1 || $qty > WPEL_Qty::HARD_MAX ) {
+			return new WP_Error( 'wpel_qty', __( 'That quantity is not valid.', 'wp-event-list' ) );
 		}
-		$item  = WPNL_Data::item( $item_id );
-		$event = $item ? WPNL_Data::event( $item->event_id ) : null;
-		if ( ! $item || ! WPNL_Data::event_open( $event ) ) {
-			return new WP_Error( 'wpnl_closed', __( 'Sign-ups for this item are closed.', 'wp-needs-list' ) );
+		$item  = WPEL_Data::item( $item_id );
+		$event = $item ? WPEL_Data::event( $item->event_id ) : null;
+		if ( ! $item || ! WPEL_Data::event_open( $event ) ) {
+			return new WP_Error( 'wpel_closed', __( 'Sign-ups for this item are closed.', 'wp-event-list' ) );
 		}
-		if ( $qty > WPNL_Data::per_max( $event ) ) {
-			return new WP_Error( 'wpnl_qty', __( 'That quantity is more than one reservation may take.', 'wp-needs-list' ) );
+		if ( $qty > WPEL_Data::per_max( $event ) ) {
+			return new WP_Error( 'wpel_qty', __( 'That quantity is more than one reservation may take.', 'wp-event-list' ) );
 		}
 
-		$items  = WPNL_DB::table( 'items' );
-		$events = WPNL_DB::table( 'events' );
-		$now    = WPNL_Util::now();
+		$items  = WPEL_DB::table( 'items' );
+		$events = WPEL_DB::table( 'events' );
+		$now    = WPEL_Util::now();
 
 		$wpdb->query( 'START TRANSACTION' );
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from the whitelist.
@@ -77,27 +77,27 @@ class WPNL_Reservations {
 		// phpcs:enable
 		if ( 1 !== (int) $rows ) {
 			$wpdb->query( 'ROLLBACK' );
-			$fresh = WPNL_Data::item( $item_id );
-			$left  = WPNL_Data::remaining( $fresh );
+			$fresh = WPEL_Data::item( $item_id );
+			$left  = WPEL_Data::remaining( $fresh );
 			if ( false === $rows ) {
-				return new WP_Error( 'wpnl_db', __( 'Your reservation could not be saved. Please try again.', 'wp-needs-list' ) );
+				return new WP_Error( 'wpel_db', __( 'Your reservation could not be saved. Please try again.', 'wp-event-list' ) );
 			}
 			if ( $left < 1 ) {
-				return new WP_Error( 'wpnl_taken', __( 'Sorry, someone has just reserved the last of this item.', 'wp-needs-list' ) );
+				return new WP_Error( 'wpel_taken', __( 'Sorry, someone has just reserved the last of this item.', 'wp-event-list' ) );
 			}
 			return new WP_Error(
-				'wpnl_taken',
+				'wpel_taken',
 				sprintf(
 					/* translators: %s: number still needed */
-					__( 'Someone reserved some of this item while you were filling in the form. Only %s still needed; please choose a smaller quantity.', 'wp-needs-list' ),
+					__( 'Someone reserved some of this item while you were filling in the form. Only %s still needed; please choose a smaller quantity.', 'wp-event-list' ),
 					number_format_i18n( $left )
 				)
 			);
 		}
 
-		$code = WPNL_Util::random_code( 10 );
+		$code = WPEL_Util::random_code( 10 );
 		$ok   = $wpdb->insert(
-			WPNL_DB::table( 'reservations' ),
+			WPEL_DB::table( 'reservations' ),
 			array(
 				'item_id'      => $item_id,
 				'event_id'     => (int) $item->event_id,
@@ -115,11 +115,11 @@ class WPNL_Reservations {
 		);
 		if ( false === $ok ) {
 			$wpdb->query( 'ROLLBACK' );
-			return new WP_Error( 'wpnl_db', __( 'Your reservation could not be saved. Please try again.', 'wp-needs-list' ) );
+			return new WP_Error( 'wpel_db', __( 'Your reservation could not be saved. Please try again.', 'wp-event-list' ) );
 		}
 		$id = (int) $wpdb->insert_id;
 		$wpdb->query( 'COMMIT' );
-		WPNL_Audit::log( 'reserve', 'reservation', $id, 'item ' . $item_id . ' x' . $qty );
+		WPEL_Audit::log( 'reserve', 'reservation', $id, 'item ' . $item_id . ' x' . $qty );
 		return array(
 			'id'           => $id,
 			'confirmation' => $code,
@@ -128,9 +128,9 @@ class WPNL_Reservations {
 
 	public static function get( $id ) {
 		global $wpdb;
-		$r = WPNL_DB::table( 'reservations' );
-		$i = WPNL_DB::table( 'items' );
-		$e = WPNL_DB::table( 'events' );
+		$r = WPEL_DB::table( 'reservations' );
+		$i = WPEL_DB::table( 'items' );
+		$e = WPEL_DB::table( 'events' );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return $wpdb->get_row( $wpdb->prepare( "SELECT r.*, i.name AS item_name, e.title AS event_title, e.event_start, e.location FROM $r r LEFT JOIN $i i ON i.id = r.item_id LEFT JOIN $e e ON e.id = r.event_id WHERE r.id = %d", (int) $id ) );
 	}
@@ -144,24 +144,24 @@ class WPNL_Reservations {
 	 */
 	public static function cancel( $id ) {
 		global $wpdb;
-		$r = WPNL_DB::table( 'reservations' );
-		$i = WPNL_DB::table( 'items' );
+		$r = WPEL_DB::table( 'reservations' );
+		$i = WPEL_DB::table( 'items' );
 
 		$wpdb->query( 'START TRANSACTION' );
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, item_id, qty, status FROM $r WHERE id = %d FOR UPDATE", (int) $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( ! $row || 'active' !== $row->status ) {
 			$wpdb->query( 'ROLLBACK' );
-			return new WP_Error( 'wpnl_state', __( 'That reservation is not active.', 'wp-needs-list' ) );
+			return new WP_Error( 'wpel_state', __( 'That reservation is not active.', 'wp-event-list' ) );
 		}
 		$qty = (int) $row->qty;
-		$a   = $wpdb->query( $wpdb->prepare( "UPDATE $r SET status = 'cancelled', cancelled_at = %s, cancelled_by = %d WHERE id = %d AND status = 'active'", WPNL_Util::now(), get_current_user_id(), (int) $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$a   = $wpdb->query( $wpdb->prepare( "UPDATE $r SET status = 'cancelled', cancelled_at = %s, cancelled_by = %d WHERE id = %d AND status = 'active'", WPEL_Util::now(), get_current_user_id(), (int) $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$b   = $wpdb->query( $wpdb->prepare( "UPDATE $i SET qty_reserved = qty_reserved - %d WHERE id = %d AND qty_reserved >= %d", $qty, (int) $row->item_id, $qty ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( 1 !== (int) $a || 1 !== (int) $b ) {
 			$wpdb->query( 'ROLLBACK' );
-			return new WP_Error( 'wpnl_db', __( 'The reservation could not be cancelled. Reload the report and try again.', 'wp-needs-list' ) );
+			return new WP_Error( 'wpel_db', __( 'The reservation could not be cancelled. Reload the report and try again.', 'wp-event-list' ) );
 		}
 		$wpdb->query( 'COMMIT' );
-		WPNL_Audit::log( 'cancel', 'reservation', $id, 'item ' . (int) $row->item_id . ' x' . $qty );
+		WPEL_Audit::log( 'cancel', 'reservation', $id, 'item ' . (int) $row->item_id . ' x' . $qty );
 		return true;
 	}
 
@@ -172,10 +172,10 @@ class WPNL_Reservations {
 	 */
 	public static function report( array $f ) {
 		global $wpdb;
-		$r     = WPNL_DB::table( 'reservations' );
-		$i     = WPNL_DB::table( 'items' );
-		$e     = WPNL_DB::table( 'events' );
-		$c     = WPNL_DB::table( 'campaigns' );
+		$r     = WPEL_DB::table( 'reservations' );
+		$i     = WPEL_DB::table( 'items' );
+		$e     = WPEL_DB::table( 'events' );
+		$c     = WPEL_DB::table( 'campaigns' );
 		$where = array( '1=1' );
 		$args  = array();
 		if ( ! empty( $f['campaign_id'] ) ) {
@@ -205,10 +205,10 @@ class WPNL_Reservations {
 	/** Report filters from the request, validated. */
 	public static function filters_from( array $src ) {
 		return array(
-			'campaign_id' => WPNL_Util::id( isset( $src['campaign_id'] ) ? $src['campaign_id'] : '' ),
-			'event_id'    => WPNL_Util::id( isset( $src['event_id'] ) ? $src['event_id'] : '' ),
-			'status'      => WPNL_Util::enum( isset( $src['status'] ) ? $src['status'] : '', self::STATUSES, '' ),
-			'search'      => WPNL_Util::text( isset( $src['s'] ) ? $src['s'] : '', 100 ),
+			'campaign_id' => WPEL_Util::id( isset( $src['campaign_id'] ) ? $src['campaign_id'] : '' ),
+			'event_id'    => WPEL_Util::id( isset( $src['event_id'] ) ? $src['event_id'] : '' ),
+			'status'      => WPEL_Util::enum( isset( $src['status'] ) ? $src['status'] : '', self::STATUSES, '' ),
+			'search'      => WPEL_Util::text( isset( $src['s'] ) ? $src['s'] : '', 100 ),
 		);
 	}
 
@@ -218,16 +218,16 @@ class WPNL_Reservations {
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'X-Content-Type-Options: nosniff' );
-		header( 'Content-Disposition: attachment; filename="needs-list-reservations-' . gmdate( 'Y-m-d' ) . '.csv"' );
+		header( 'Content-Disposition: attachment; filename="event-list-reservations-' . gmdate( 'Y-m-d' ) . '.csv"' );
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- UTF-8 BOM so Excel reads accents.
 		fputcsv( $out, array( 'Reserved at', 'Campaign', 'Event', 'Event date', 'Item', 'Quantity', 'Name', 'Email', 'Phone', 'Confirmation', 'Status' ) );
 		foreach ( $rows as $row ) {
 			$cells = array( $row->created_at, $row->campaign_name, $row->event_title, $row->event_start, $row->item_name, (int) $row->qty, $row->name, $row->email, $row->phone, $row->confirmation, $row->status );
-			fputcsv( $out, array_map( array( 'WPNL_Util', 'csv_safe' ), array_map( 'strval', $cells ) ) );
+			fputcsv( $out, array_map( array( 'WPEL_Util', 'csv_safe' ), array_map( 'strval', $cells ) ) );
 		}
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		WPNL_Audit::log( 'export', 'reservation', 0, count( $rows ) . ' rows' );
+		WPEL_Audit::log( 'export', 'reservation', 0, count( $rows ) . ' rows' );
 		exit;
 	}
 }

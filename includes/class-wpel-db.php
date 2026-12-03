@@ -2,26 +2,26 @@
 /**
  * Schema install / upgrade and activation.
  *
- * Tables are created as {$wpdb->prefix}wpnl_* (for example wp_wpnl_items).
+ * Tables are created as {$wpdb->prefix}wpel_* (for example wp_wpel_items).
  * All schema SQL lives here; the plugin ships no .sql files.
  *
- * @package WPNeedsList
+ * @package WPEventList
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class WPNL_DB {
+class WPEL_DB {
 
 	/** Table names (fixed whitelist: no request value ever reaches a table name). */
 	const TABLES = array( 'campaigns', 'events', 'items', 'reservations', 'audit' );
 
 	/** Capability for maintaining campaigns, events and items. */
-	const CAP = 'wpnl_manage';
+	const CAP = 'wpel_manage';
 
 	/** Capability for the reservations report (names, emails, phones), cancelling and CSV export. */
-	const CAP_REPORTS = 'wpnl_reports';
+	const CAP_REPORTS = 'wpel_reports';
 
 	/**
 	 * Roles granted each capability. Every staff role (Administrator, Editor,
@@ -30,18 +30,18 @@ class WPNL_DB {
 	 * manage_options. Grant or revoke with any role editor plugin.
 	 */
 	const ROLE_CAPS = array(
-		'administrator' => array( 'wpnl_manage', 'wpnl_reports' ),
-		'editor'        => array( 'wpnl_manage', 'wpnl_reports' ),
-		'author'        => array( 'wpnl_manage', 'wpnl_reports' ),
-		'contributor'   => array( 'wpnl_manage', 'wpnl_reports' ),
+		'administrator' => array( 'wpel_manage', 'wpel_reports' ),
+		'editor'        => array( 'wpel_manage', 'wpel_reports' ),
+		'author'        => array( 'wpel_manage', 'wpel_reports' ),
+		'contributor'   => array( 'wpel_manage', 'wpel_reports' ),
 	);
 
 	public static function table( $name ) {
 		global $wpdb;
 		if ( ! in_array( $name, self::TABLES, true ) ) {
-			wp_die( esc_html__( 'Invalid table.', 'wp-needs-list' ) );
+			wp_die( esc_html__( 'Invalid table.', 'wp-event-list' ) );
 		}
-		return $wpdb->prefix . 'wpnl_' . $name;
+		return $wpdb->prefix . 'wpel_' . $name;
 	}
 
 	public static function activate() {
@@ -50,7 +50,7 @@ class WPNL_DB {
 	}
 
 	public static function maybe_upgrade() {
-		if ( get_option( 'wpnl_db_version' ) !== WPNL_DB_VERSION ) {
+		if ( get_option( 'wpel_db_version' ) !== WPEL_DB_VERSION ) {
 			self::install();
 			self::install_caps();
 		}
@@ -62,7 +62,7 @@ class WPNL_DB {
 	 */
 	public static function install_caps() {
 		self::ensure_caps();
-		if ( get_option( 'wpnl_caps_installed' ) ) {
+		if ( get_option( 'wpel_caps_installed' ) ) {
 			return;
 		}
 		foreach ( self::ROLE_CAPS as $role_name => $caps ) {
@@ -74,7 +74,7 @@ class WPNL_DB {
 				$role->add_cap( $cap );
 			}
 		}
-		update_option( 'wpnl_caps_installed', 1, false );
+		update_option( 'wpel_caps_installed', 1, false );
 	}
 
 	/** Administrators always hold every plugin capability, including after updates. */
@@ -99,7 +99,7 @@ class WPNL_DB {
 				}
 			}
 		}
-		delete_option( 'wpnl_caps_installed' );
+		delete_option( 'wpel_caps_installed' );
 	}
 
 	public static function install() {
@@ -118,6 +118,7 @@ class WPNL_DB {
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   name varchar(100) NOT NULL,
   description varchar(500) NOT NULL DEFAULT '',
+  image_url varchar(2048) NOT NULL DEFAULT '',
   is_active tinyint(1) NOT NULL DEFAULT 1,
   sort_order int(11) NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
@@ -201,8 +202,8 @@ class WPNL_DB {
 			dbDelta( $statement );
 		}
 
-		WPNL_Settings::ensure_defaults();
-		update_option( 'wpnl_db_version', WPNL_DB_VERSION, false );
+		WPEL_Settings::ensure_defaults();
+		update_option( 'wpel_db_version', WPEL_DB_VERSION, false );
 	}
 
 	/** Drop every plugin table (uninstall with "delete data" ticked). */

@@ -3,17 +3,17 @@
  * Low-level request and output helpers.
  *
  * Every value that comes from a request goes through one of these helpers (or
- * WPNL_Input / WPNL_Qty for the public form): unslash -> sanitize -> strip
+ * WPEL_Input / WPEL_Qty for the public form): unslash -> sanitize -> strip
  * control characters -> enforce a hard length limit.
  *
- * @package WPNeedsList
+ * @package WPEventList
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class WPNL_Util {
+class WPEL_Util {
 
 	/** Remove control characters (keeping tab/newline for textareas) and invalid UTF-8. */
 	public static function strip_controls( $value, $allow_newlines = false ) {
@@ -189,7 +189,7 @@ class WPNL_Util {
 			$who = $ip ? $ip : '';
 		}
 		$who   = is_user_logged_in() ? 'u' . get_current_user_id() : 'ip' . $who;
-		$key   = 'wpnl_rl_' . substr( wp_hash( sanitize_key( $bucket ) . '|' . $who ), 0, 32 );
+		$key   = 'wpel_rl_' . substr( wp_hash( sanitize_key( $bucket ) . '|' . $who ), 0, 32 );
 		$now   = time();
 		$state = get_transient( $key );
 		if ( ! is_array( $state ) || ! isset( $state[0], $state[1] ) || (int) $state[0] + $window <= $now ) {
@@ -245,7 +245,7 @@ class WPNL_Util {
 
 	/** Per-user flash notice (stored server-side, never read from the URL). */
 	public static function notice( $message, $type = 'success' ) {
-		$key    = 'wpnl_notice_' . get_current_user_id();
+		$key    = 'wpel_notice_' . get_current_user_id();
 		$list   = get_transient( $key );
 		$list   = is_array( $list ) ? $list : array();
 		$list[] = array(
@@ -257,7 +257,7 @@ class WPNL_Util {
 
 	/** Pull and clear this user's notices. */
 	public static function take_notices() {
-		$key  = 'wpnl_notice_' . get_current_user_id();
+		$key  = 'wpel_notice_' . get_current_user_id();
 		$list = get_transient( $key );
 		if ( ! is_array( $list ) ) {
 			return array();

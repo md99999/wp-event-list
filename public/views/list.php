@@ -1,105 +1,124 @@
 <?php
 /**
- * Needs list: each open event with its numbered items. Every value is escaped here.
+ * Event list: each open event with its numbered items. Every value is escaped here.
  *
- * Variables: $wpnl_events (rows), $wpnl_page (this page's URL), $wpnl_may (may reserve).
+ * Variables: $wpel_events (rows), $wpel_page (this page's URL), $wpel_may (may reserve).
  *
- * @package WPNeedsList
+ * @package WPEventList
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$wpnl_empty_msg = (string) WPNL_Settings::get( 'empty_message' );
+$wpel_empty_msg = (string) WPEL_Settings::get( 'empty_message' );
 
-if ( ! $wpnl_events ) :
+if ( ! $wpel_events ) :
 	?>
-	<div class="wpnl-empty" role="status"><?php echo esc_html( $wpnl_empty_msg ); ?></div>
+	<div class="wpel-empty" role="status"><?php echo esc_html( $wpel_empty_msg ); ?></div>
 	<?php
 	return;
 endif;
 
-foreach ( $wpnl_events as $wpnl_ev ) :
-	$wpnl_items = WPNL_Data::items( $wpnl_ev->id );
-	$wpnl_left  = 0;
-	foreach ( $wpnl_items as $wpnl_it ) {
-		$wpnl_left += WPNL_Data::remaining( $wpnl_it );
+$wpel_shown = array(); // Campaign image and description are shown once per page, above its first event.
+
+foreach ( $wpel_events as $wpel_ev ) :
+	$wpel_items = WPEL_Data::items( $wpel_ev->id );
+	$wpel_left  = 0;
+	foreach ( $wpel_items as $wpel_it ) {
+		$wpel_left += WPEL_Data::remaining( $wpel_it );
 	}
 	?>
-	<section class="wpnl-event" aria-labelledby="wpnl-event-<?php echo esc_attr( (int) $wpnl_ev->id ); ?>">
-		<?php if ( ! empty( $wpnl_ev->campaign_name ) ) : ?>
-			<p class="wpnl-campaign"><?php echo esc_html( $wpnl_ev->campaign_name ); ?></p>
+	<section class="wpel-event" aria-labelledby="wpel-event-<?php echo esc_attr( (int) $wpel_ev->id ); ?>">
+		<?php if ( ! empty( $wpel_ev->campaign_name ) ) : ?>
+			<p class="wpel-campaign"><?php echo esc_html( $wpel_ev->campaign_name ); ?></p>
+			<?php
+			$wpel_cid = (int) $wpel_ev->campaign_id;
+			if ( ! isset( $wpel_shown[ $wpel_cid ] ) ) :
+				$wpel_shown[ $wpel_cid ] = true;
+				?>
+				<?php if ( '' !== (string) $wpel_ev->campaign_image ) : ?>
+					<p class="wpel-campaign-image">
+						<a href="<?php echo esc_url( $wpel_ev->campaign_image, array( 'https' ) ); ?>" target="_blank" rel="noopener noreferrer">
+							<img src="<?php echo esc_url( $wpel_ev->campaign_image, array( 'https' ) ); ?>" alt="<?php echo esc_attr( $wpel_ev->campaign_name ); ?>" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+							<span class="screen-reader-text"><?php esc_html_e( '(opens the full image in a new tab)', 'wp-event-list' ); ?></span>
+						</a>
+					</p>
+				<?php endif; ?>
+				<?php if ( '' !== (string) $wpel_ev->campaign_description ) : ?>
+					<p class="wpel-campaign-desc"><?php echo esc_html( $wpel_ev->campaign_description ); ?></p>
+				<?php endif; ?>
+			<?php endif; ?>
 		<?php endif; ?>
-		<h2 id="wpnl-event-<?php echo esc_attr( (int) $wpnl_ev->id ); ?>" class="wpnl-event-title"><?php echo esc_html( $wpnl_ev->title ); ?></h2>
-		<p class="wpnl-when">
-			<?php echo esc_html( WPNL_Util::fmt_datetime( $wpnl_ev->event_start ) ); ?>
-			<?php if ( '' !== (string) $wpnl_ev->location ) : ?>
-				&middot; <?php echo esc_html( $wpnl_ev->location ); ?>
+		<h2 id="wpel-event-<?php echo esc_attr( (int) $wpel_ev->id ); ?>" class="wpel-event-title"><?php echo esc_html( $wpel_ev->title ); ?></h2>
+		<p class="wpel-when">
+			<?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_ev->event_start ) ); ?>
+			<?php if ( '' !== (string) $wpel_ev->location ) : ?>
+				&middot; <?php echo esc_html( $wpel_ev->location ); ?>
 			<?php endif; ?>
 		</p>
-		<?php if ( ! empty( $wpnl_ev->signup_close ) ) : ?>
-			<p class="wpnl-close">
+		<?php if ( ! empty( $wpel_ev->signup_close ) ) : ?>
+			<p class="wpel-close">
 				<?php
 				/* translators: %s: date and time */
-				echo esc_html( sprintf( __( 'Sign-ups close %s.', 'wp-needs-list' ), WPNL_Util::fmt_datetime( $wpnl_ev->signup_close ) ) );
+				echo esc_html( sprintf( __( 'Sign-ups close %s.', 'wp-event-list' ), WPEL_Util::fmt_datetime( $wpel_ev->signup_close ) ) );
 				?>
 			</p>
 		<?php endif; ?>
-		<?php if ( '' !== (string) $wpnl_ev->description ) : ?>
-			<div class="wpnl-desc"><?php echo wp_kses_post( wpautop( esc_html( $wpnl_ev->description ) ) ); ?></div>
+		<?php if ( '' !== (string) $wpel_ev->description ) : ?>
+			<div class="wpel-desc"><?php echo wp_kses_post( wpautop( esc_html( $wpel_ev->description ) ) ); ?></div>
 		<?php endif; ?>
 
-		<?php if ( $wpnl_left < 1 ) : ?>
-			<div class="wpnl-empty" role="status"><?php echo esc_html( $wpnl_empty_msg ); ?></div>
+		<?php if ( $wpel_left < 1 ) : ?>
+			<div class="wpel-empty" role="status"><?php echo esc_html( $wpel_empty_msg ); ?></div>
 		<?php else : ?>
-			<?php if ( ! $wpnl_may ) : ?>
-				<p class="wpnl-login"><?php esc_html_e( 'Please log in to reserve items.', 'wp-needs-list' ); ?>
-					<a href="<?php echo esc_url( wp_login_url( $wpnl_page ) ); ?>"><?php esc_html_e( 'Log in', 'wp-needs-list' ); ?></a></p>
+			<?php if ( ! $wpel_may ) : ?>
+				<p class="wpel-login"><?php esc_html_e( 'Please log in to reserve items.', 'wp-event-list' ); ?>
+					<a href="<?php echo esc_url( wp_login_url( $wpel_page ) ); ?>"><?php esc_html_e( 'Log in', 'wp-event-list' ); ?></a></p>
 			<?php endif; ?>
-			<div class="wpnl-scroll">
-				<table class="wpnl-table">
+			<div class="wpel-scroll">
+				<table class="wpel-table">
 					<thead>
 						<tr>
 							<th scope="col">#</th>
-							<th scope="col"><?php esc_html_e( 'Item', 'wp-needs-list' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Description', 'wp-needs-list' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Image', 'wp-needs-list' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Qty needed', 'wp-needs-list' ); ?></th>
-							<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Action', 'wp-needs-list' ); ?></span></th>
+							<th scope="col"><?php esc_html_e( 'Item', 'wp-event-list' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Description', 'wp-event-list' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Image', 'wp-event-list' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Qty needed', 'wp-event-list' ); ?></th>
+							<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Action', 'wp-event-list' ); ?></span></th>
 						</tr>
 					</thead>
 					<tbody>
 					<?php
-					$wpnl_n = 0;
-					foreach ( $wpnl_items as $wpnl_it ) :
-						++$wpnl_n;
-						$wpnl_rem = WPNL_Data::remaining( $wpnl_it );
+					$wpel_n = 0;
+					foreach ( $wpel_items as $wpel_it ) :
+						++$wpel_n;
+						$wpel_rem = WPEL_Data::remaining( $wpel_it );
 						?>
-						<tr class="<?php echo esc_attr( $wpnl_rem < 1 ? 'wpnl-full' : '' ); ?>">
-							<td class="wpnl-num"><?php echo esc_html( number_format_i18n( $wpnl_n ) ); ?></td>
-							<td class="wpnl-name"><?php echo esc_html( $wpnl_it->name ); ?></td>
-							<td class="wpnl-idesc"><?php echo esc_html( $wpnl_it->description ); ?></td>
-							<td class="wpnl-img">
-								<?php if ( '' !== (string) $wpnl_it->image_url ) : ?>
-									<img src="<?php echo esc_url( $wpnl_it->image_url, array( 'https' ) ); ?>" alt="<?php echo esc_attr( $wpnl_it->name ); ?>" width="64" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+						<tr class="<?php echo esc_attr( $wpel_rem < 1 ? 'wpel-full' : '' ); ?>">
+							<td class="wpel-num"><?php echo esc_html( number_format_i18n( $wpel_n ) ); ?></td>
+							<td class="wpel-name"><?php echo esc_html( $wpel_it->name ); ?></td>
+							<td class="wpel-idesc"><?php echo esc_html( $wpel_it->description ); ?></td>
+							<td class="wpel-img">
+								<?php if ( '' !== (string) $wpel_it->image_url ) : ?>
+									<img src="<?php echo esc_url( $wpel_it->image_url, array( 'https' ) ); ?>" alt="<?php echo esc_attr( $wpel_it->name ); ?>" width="64" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer">
 								<?php endif; ?>
 							</td>
-							<td class="wpnl-qty">
+							<td class="wpel-qty">
 								<?php
 								/* translators: 1: still needed, 2: total needed */
-								echo esc_html( sprintf( __( '%1$s of %2$s', 'wp-needs-list' ), number_format_i18n( $wpnl_rem ), number_format_i18n( (int) $wpnl_it->qty_needed ) ) );
+								echo esc_html( sprintf( __( '%1$s of %2$s', 'wp-event-list' ), number_format_i18n( $wpel_rem ), number_format_i18n( (int) $wpel_it->qty_needed ) ) );
 								?>
 							</td>
-							<td class="wpnl-action">
-								<?php if ( $wpnl_rem < 1 ) : ?>
-									<button type="button" class="wpnl-btn" disabled aria-disabled="true"><?php esc_html_e( 'All Reserved', 'wp-needs-list' ); ?></button>
-								<?php elseif ( $wpnl_may ) : ?>
-									<a class="wpnl-btn wpnl-btn-primary" href="<?php echo esc_url( add_query_arg( 'wpnl_item', (int) $wpnl_it->id, $wpnl_page ) . '#wpnl-reserve' ); ?>">
-										<?php esc_html_e( 'Reserve', 'wp-needs-list' ); ?><span class="screen-reader-text"> <?php echo esc_html( $wpnl_it->name ); ?></span>
+							<td class="wpel-action">
+								<?php if ( $wpel_rem < 1 ) : ?>
+									<button type="button" class="wpel-btn" disabled aria-disabled="true"><?php esc_html_e( 'All Reserved', 'wp-event-list' ); ?></button>
+								<?php elseif ( $wpel_may ) : ?>
+									<a class="wpel-btn wpel-btn-primary" href="<?php echo esc_url( add_query_arg( 'wpel_item', (int) $wpel_it->id, $wpel_page ) . '#wpel-reserve' ); ?>">
+										<?php esc_html_e( 'Reserve', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php echo esc_html( $wpel_it->name ); ?></span>
 									</a>
 								<?php else : ?>
-									<button type="button" class="wpnl-btn" disabled aria-disabled="true"><?php esc_html_e( 'Reserve', 'wp-needs-list' ); ?></button>
+									<button type="button" class="wpel-btn" disabled aria-disabled="true"><?php esc_html_e( 'Reserve', 'wp-event-list' ); ?></button>
 								<?php endif; ?>
 							</td>
 						</tr>

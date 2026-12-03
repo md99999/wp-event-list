@@ -11,7 +11,7 @@
  *
  * Development only: tools/ is never packed into a release zip.
  *
- * @package WPNeedsList
+ * @package WPEventList
  */
 
 if ( 'cli' !== PHP_SAPI ) {
@@ -28,11 +28,11 @@ set_error_handler(
 define( 'ABSPATH', __DIR__ . '/' );
 define( 'MINUTE_IN_SECONDS', 60 );
 define( 'HOUR_IN_SECONDS', 3600 );
-define( 'WPNL_DIR', dirname( __DIR__, 2 ) . '/' );
-define( 'WPNL_URL', 'https://example.test/wp-content/plugins/wp-needs-list/' );
-define( 'WPNL_VERSION', 'test' );
+define( 'WPEL_DIR', dirname( __DIR__, 2 ) . '/' );
+define( 'WPEL_URL', 'https://example.test/wp-content/plugins/wp-event-list/' );
+define( 'WPEL_VERSION', 'test' );
 
-$GLOBALS['wpnl_t'] = array(
+$GLOBALS['wpel_t'] = array(
 	'transients' => array(),
 	'user'       => 0,
 	'caps'       => array(),
@@ -146,38 +146,38 @@ function wp_hash( $data ) {
 
 /* ---------------------------------------------------- Users and options. */
 function is_user_logged_in() {
-	return $GLOBALS['wpnl_t']['user'] > 0;
+	return $GLOBALS['wpel_t']['user'] > 0;
 }
 function get_current_user_id() {
-	return (int) $GLOBALS['wpnl_t']['user'];
+	return (int) $GLOBALS['wpel_t']['user'];
 }
 function current_user_can( $cap ) {
-	return in_array( $cap, $GLOBALS['wpnl_t']['caps'], true );
+	return in_array( $cap, $GLOBALS['wpel_t']['caps'], true );
 }
 function get_option( $key, $default = false ) {
-	return isset( $GLOBALS['wpnl_t']['options'][ $key ] ) ? $GLOBALS['wpnl_t']['options'][ $key ] : $default;
+	return isset( $GLOBALS['wpel_t']['options'][ $key ] ) ? $GLOBALS['wpel_t']['options'][ $key ] : $default;
 }
 function update_option( $key, $value ) {
-	$GLOBALS['wpnl_t']['options'][ $key ] = $value;
+	$GLOBALS['wpel_t']['options'][ $key ] = $value;
 	return true;
 }
 function current_time( $type ) {
-	return $GLOBALS['wpnl_t']['now'];
+	return $GLOBALS['wpel_t']['now'];
 }
 function get_transient( $key ) {
-	return isset( $GLOBALS['wpnl_t']['transients'][ $key ] ) ? $GLOBALS['wpnl_t']['transients'][ $key ] : false;
+	return isset( $GLOBALS['wpel_t']['transients'][ $key ] ) ? $GLOBALS['wpel_t']['transients'][ $key ] : false;
 }
 function set_transient( $key, $value, $ttl = 0 ) {
-	$GLOBALS['wpnl_t']['transients'][ $key ] = $value;
+	$GLOBALS['wpel_t']['transients'][ $key ] = $value;
 	return true;
 }
 function delete_transient( $key ) {
-	unset( $GLOBALS['wpnl_t']['transients'][ $key ] );
+	unset( $GLOBALS['wpel_t']['transients'][ $key ] );
 	return true;
 }
 function apply_filters( $hook, $value, ...$args ) {
-	if ( isset( $GLOBALS['wpnl_t']['filters'][ $hook ] ) ) {
-		return call_user_func( $GLOBALS['wpnl_t']['filters'][ $hook ], $value, ...$args );
+	if ( isset( $GLOBALS['wpel_t']['filters'][ $hook ] ) ) {
+		return call_user_func( $GLOBALS['wpel_t']['filters'][ $hook ], $value, ...$args );
 	}
 	return $value;
 }
@@ -224,7 +224,7 @@ function is_wp_error( $v ) {
  * same WHERE conditions MySQL would. A template it does not recognise throws,
  * so a changed query cannot pass silently.
  */
-class WPNL_Test_WPDB {
+class WPEL_Test_WPDB {
 	public $prefix    = 'wp_';
 	public $insert_id = 0;
 	public $last_error = '';
@@ -240,7 +240,7 @@ class WPNL_Test_WPDB {
 	private $snapshot   = null;
 
 	private function name( $table ) {
-		return substr( $table, strlen( 'wp_wpnl_' ) );
+		return substr( $table, strlen( 'wp_wpel_' ) );
 	}
 	public function esc_like( $text ) {
 		return addcslashes( $text, '_%\\' );
@@ -332,13 +332,13 @@ class WPNL_Test_WPDB {
 	public function get_row( $q ) {
 		list( $sql, $a ) = $q;
 		$sql             = preg_replace( '/\s+/', ' ', $sql );
-		if ( preg_match( '/^SELECT \* FROM wp_wpnl_items WHERE id = %d$/', $sql ) ) {
+		if ( preg_match( '/^SELECT \* FROM wp_wpel_items WHERE id = %d$/', $sql ) ) {
 			return isset( $this->t['items'][ $a[0] ] ) ? clone $this->t['items'][ $a[0] ] : null;
 		}
-		if ( preg_match( '/^SELECT \* FROM wp_wpnl_campaigns WHERE id = %d$/', $sql ) ) {
+		if ( preg_match( '/^SELECT \* FROM wp_wpel_campaigns WHERE id = %d$/', $sql ) ) {
 			return isset( $this->t['campaigns'][ $a[0] ] ) ? clone $this->t['campaigns'][ $a[0] ] : null;
 		}
-		if ( 0 === strpos( $sql, 'SELECT e.*, c.name AS campaign_name FROM wp_wpnl_events e' ) ) {
+		if ( 0 === strpos( $sql, 'SELECT e.*, c.name AS campaign_name FROM wp_wpel_events e' ) ) {
 			if ( ! isset( $this->t['events'][ $a[0] ] ) ) {
 				return null;
 			}
@@ -346,7 +346,7 @@ class WPNL_Test_WPDB {
 			$e->campaign_name = ( $e->campaign_id && isset( $this->t['campaigns'][ $e->campaign_id ] ) ) ? $this->t['campaigns'][ $e->campaign_id ]->name : null;
 			return $e;
 		}
-		if ( 0 === strpos( $sql, 'SELECT id, item_id, qty, status FROM wp_wpnl_reservations WHERE id = %d FOR UPDATE' ) ) {
+		if ( 0 === strpos( $sql, 'SELECT id, item_id, qty, status FROM wp_wpel_reservations WHERE id = %d FOR UPDATE' ) ) {
 			return isset( $this->t['reservations'][ $a[0] ] ) ? clone $this->t['reservations'][ $a[0] ] : null;
 		}
 		throw new LogicException( 'Unknown get_row: ' . $sql );
@@ -411,22 +411,22 @@ class WPNL_Test_WPDB {
 		return count( $this->t['reservations'] );
 	}
 }
-$GLOBALS['wpdb'] = new WPNL_Test_WPDB();
+$GLOBALS['wpdb'] = new WPEL_Test_WPDB();
 
 /** Fresh database and settings for each scenario. */
-function wpnl_reset( array $settings = array() ) {
-	$GLOBALS['wpdb']                    = new WPNL_Test_WPDB();
-	$GLOBALS['wpnl_t']['transients']    = array();
-	$GLOBALS['wpnl_t']['filters']       = array();
-	$GLOBALS['wpnl_t']['options']       = array( 'wpnl_settings' => $settings );
+function wpel_reset( array $settings = array() ) {
+	$GLOBALS['wpdb']                    = new WPEL_Test_WPDB();
+	$GLOBALS['wpel_t']['transients']    = array();
+	$GLOBALS['wpel_t']['filters']       = array();
+	$GLOBALS['wpel_t']['options']       = array( 'wpel_settings' => $settings );
 }
 
-foreach ( array( 'util', 'qty', 'input', 'settings', 'db', 'data', 'reservations' ) as $wpnl_f ) {
-	require WPNL_DIR . 'includes/class-wpnl-' . $wpnl_f . '.php';
+foreach ( array( 'util', 'qty', 'input', 'settings', 'db', 'data', 'reservations' ) as $wpel_f ) {
+	require WPEL_DIR . 'includes/class-wpel-' . $wpel_f . '.php';
 }
 
 /** Audit writes are not under test here. */
-class WPNL_Audit {
+class WPEL_Audit {
 	public static $entries = array();
 	public static function log( $action, $type = '', $id = 0, $details = '' ) {
 		self::$entries[] = array( $action, $type, $id, $details );
@@ -434,21 +434,21 @@ class WPNL_Audit {
 }
 
 /* ------------------------------------------------------------ Tiny runner. */
-$GLOBALS['wpnl_pass'] = 0;
-$GLOBALS['wpnl_fail'] = array();
+$GLOBALS['wpel_pass'] = 0;
+$GLOBALS['wpel_fail'] = array();
 
-function wpnl_check( $cond, $name ) {
+function wpel_check( $cond, $name ) {
 	if ( $cond ) {
-		++$GLOBALS['wpnl_pass'];
+		++$GLOBALS['wpel_pass'];
 	} else {
-		$GLOBALS['wpnl_fail'][] = $name;
+		$GLOBALS['wpel_fail'][] = $name;
 		fwrite( STDERR, "FAIL: $name\n" );
 	}
 }
 
-function wpnl_done() {
-	$p = $GLOBALS['wpnl_pass'];
-	$f = count( $GLOBALS['wpnl_fail'] );
+function wpel_done() {
+	$p = $GLOBALS['wpel_pass'];
+	$f = count( $GLOBALS['wpel_fail'] );
 	echo basename( $_SERVER['SCRIPT_NAME'] ) . ": $p passed, $f failed\n";
 	exit( $f ? 1 : 0 );
 }

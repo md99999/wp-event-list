@@ -2,16 +2,16 @@
 /**
  * Plugin settings (one option, validated on save).
  *
- * @package WPNeedsList
+ * @package WPEventList
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class WPNL_Settings {
+class WPEL_Settings {
 
-	const OPTION = 'wpnl_settings';
+	const OPTION = 'wpel_settings';
 
 	/** Word an administrator must type to enable delete-on-uninstall. */
 	const DELETE_PHRASE = 'DELETE';
@@ -25,7 +25,7 @@ class WPNL_Settings {
 			'require_phone'       => 1,
 			'max_per_reservation' => 10, // Site-wide default; each event can set its own (1 to 1,000,000).
 			'rate_limit'          => 10, // Reservations per visitor per hour; 0 turns the limit off.
-			'empty_message'       => __( 'All items have been accounted for at this time. Thank you!', 'wp-needs-list' ),
+			'empty_message'       => __( 'All items have been accounted for at this time. Thank you!', 'wp-event-list' ),
 			'uninstall_delete'    => 0,
 		);
 	}
@@ -51,7 +51,7 @@ class WPNL_Settings {
 
 	/** The site-wide maximum per reservation, always within 1..HARD_MAX. */
 	public static function max_per_reservation() {
-		return WPNL_Qty::bound( self::get( 'max_per_reservation' ), 1 );
+		return WPEL_Qty::bound( self::get( 'max_per_reservation' ), 1 );
 	}
 
 	/** Fields refused by the last sanitize() call (for an admin notice). */
@@ -70,21 +70,21 @@ class WPNL_Settings {
 		$out['require_email'] = empty( $raw['require_email'] ) ? 0 : 1;
 		$out['require_phone'] = empty( $raw['require_phone'] ) ? 0 : 1;
 
-		$max = WPNL_Qty::admin_amount( isset( $raw['max_per_reservation'] ) ? $raw['max_per_reservation'] : null );
+		$max = WPEL_Qty::admin_amount( isset( $raw['max_per_reservation'] ) ? $raw['max_per_reservation'] : null );
 		if ( null === $max ) {
-			self::$rejected[] = __( 'Maximum per reservation (a whole number from 1 to 1,000,000)', 'wp-needs-list' );
+			self::$rejected[] = __( 'Maximum per reservation (a whole number from 1 to 1,000,000)', 'wp-event-list' );
 		} else {
 			$out['max_per_reservation'] = $max;
 		}
 
-		$rate = WPNL_Util::int_in( isset( $raw['rate_limit'] ) ? $raw['rate_limit'] : null, 0, 1000, -1 );
+		$rate = WPEL_Util::int_in( isset( $raw['rate_limit'] ) ? $raw['rate_limit'] : null, 0, 1000, -1 );
 		if ( -1 === $rate ) {
-			self::$rejected[] = __( 'Reservations per visitor per hour (0 to 1,000)', 'wp-needs-list' );
+			self::$rejected[] = __( 'Reservations per visitor per hour (0 to 1,000)', 'wp-event-list' );
 		} else {
 			$out['rate_limit'] = $rate;
 		}
 
-		$msg = WPNL_Util::text( isset( $raw['empty_message'] ) ? $raw['empty_message'] : '', self::EMPTY_MESSAGE_MAX );
+		$msg = WPEL_Util::text( isset( $raw['empty_message'] ) ? $raw['empty_message'] : '', self::EMPTY_MESSAGE_MAX );
 		$out['empty_message'] = '' === $msg ? self::defaults()['empty_message'] : $msg;
 
 		// Delete-on-uninstall: turning it on needs the warning box and the typed word.
@@ -96,7 +96,7 @@ class WPNL_Settings {
 			if ( $ack && self::DELETE_PHRASE === $phrase ) {
 				$out['uninstall_delete'] = 1;
 			} else {
-				self::$rejected[] = __( 'Delete all data on uninstall (tick the warning box and type DELETE)', 'wp-needs-list' );
+				self::$rejected[] = __( 'Delete all data on uninstall (tick the warning box and type DELETE)', 'wp-event-list' );
 			}
 		}
 		return $out;
