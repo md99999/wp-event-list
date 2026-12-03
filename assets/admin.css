@@ -1,0 +1,27 @@
+/* WP Event List admin. */
+.wpel-wrap .wpel-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0; }
+.wpel-wrap .wpel-export { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.wpel-wrap .wpel-count { color: #646970; }
+.wpel-wrap .wpel-section { background: #fff; border: 1px solid #dcdcde; padding: 4px 20px 16px; border-radius: 4px; max-width: 960px; }
+.wpel-wrap .wpel-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.wpel-wrap .wpel-actions form, .wpel-wrap td form { margin: 0; display: inline; }
+.wpel-wrap .wpel-col-img img { width: 40px; height: 40px; object-fit: cover; border-radius: 3px; }
+.wpel-wrap .wpel-scroll { overflow-x: auto; }
+.wpel-wrap .required { color: #d63638; }
+.wpel-status { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #dcfce7; color: #14532d; }
+.wpel-status-closed { background: #f0f0f1; color: #50575e; }
+.wpel-disclaimer { background: #fff8e5; border: 1px solid #dba617; border-left-width: 4px; padding: 4px 16px; margin: 12px 0 20px; max-width: 960px; }
+.wpel-danger { border-left: 4px solid #d63638; background: #fcf0f1; padding: 4px 12px; margin-top: 8px; max-width: 720px; }
+.wpel-health { background: #fff; border: 1px solid #dcdcde; border-left-width: 4px; padding: 4px 16px 12px; margin: 0 0 20px; max-width: 960px; }
+.wpel-health-good { border-left-color: #00a32a; }
+.wpel-health-warn { border-left-color: #dba617; }
+.wpel-health-bad { border-left-color: #d63638; }
+.wpel-health-table th { width: 220px; }
+.wpel-health-col-status { width: 80px; }
+.wpel-health-pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+.wpel-health-ok { background: #dcfce7; color: #14532d; }
+.wpel-health-info { background: #e0f2fe; color: #0c4a6e; }
+.wpel-health-warning { background: #fef3c7; color: #78350f; }
+.wpel-health-error { background: #fee2e2; color: #7f1d1d; }
+.wpel-health-items { margin: 4px 0 0 16px; list-style: disc; }
+.wpel-health-form { margin-top: 12px; }

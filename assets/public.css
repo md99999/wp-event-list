@@ -1,0 +1,33 @@
+/* WP Event List front end. Inherits the theme's fonts and colours. */
+.wpel { margin: 0 0 24px; }
+.wpel .wpel-event { margin: 0 0 32px; }
+.wpel .wpel-event-title { margin: 2px 0 4px; }
+.wpel .wpel-when, .wpel .wpel-close { margin: 0 0 8px; opacity: .85; }
+.wpel .wpel-scroll { overflow-x: auto; }
+.wpel .wpel-table { width: 100%; border-collapse: collapse; }
+.wpel .wpel-table th, .wpel .wpel-table td { text-align: left; padding: 8px; border-bottom: 1px solid rgba(0,0,0,.12); vertical-align: middle; }
+.wpel .wpel-num, .wpel .wpel-qty { white-space: nowrap; }
+.wpel .wpel-img img, .wpel .wpel-reserve-item img { object-fit: cover; border-radius: 4px; }
+.wpel tr.wpel-full td { opacity: .6; }
+.wpel .wpel-btn { display: inline-block; padding: 6px 14px; border-radius: 4px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; line-height: 1.4; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.wpel .wpel-btn-primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.wpel .wpel-btn[disabled] { cursor: not-allowed; opacity: .6; }
+.wpel .wpel-empty { padding: 12px 16px; border-left: 4px solid #16a34a; background: rgba(22,163,74,.08); }
+.wpel .wpel-panel { padding: 12px 16px; border: 1px solid rgba(0,0,0,.12); border-radius: 6px; margin: 0 0 16px; }
+.wpel .wpel-reserve-item { display: flex; gap: 12px; align-items: flex-start; }
+.wpel .wpel-reserve-item p { margin: 0 0 4px; }
+.wpel .wpel-notice-error { padding: 8px 12px; margin: 0 0 12px; border-left: 4px solid #d63638; background: #fcf0f1; color: #1d2327; }
+.wpel .wpel-form { max-width: 480px; }
+.wpel .wpel-field label { display: block; font-weight: 600; margin-bottom: 2px; }
+.wpel .wpel-field input[type=text], .wpel .wpel-field input[type=email], .wpel .wpel-field input[type=tel] { width: 100%; box-sizing: border-box; }
+.wpel .wpel-field input[type=number] { width: 120px; }
+.wpel .wpel-consent label { font-weight: normal; }
+.wpel .description { display: block; font-size: .85em; opacity: .75; }
+.wpel .required { color: #d63638; }
+/* Honeypot: off screen for people, still in the form for bots. */
+.wpel .wpel-hp { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; overflow: hidden; }
+.wpel .screen-reader-text { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(1px,1px,1px,1px); white-space: nowrap; }
+.wpel .wpel-confirm-table th { width: 40%; }
+.wpel .wpel-campaign-image { margin: 4px 0 8px; }
+.wpel .wpel-campaign-image img { display: block; max-width: min(100%, 360px); height: auto; border-radius: 4px; border: 1px solid rgba(0,0,0,.12); }
+.wpel .wpel-details { margin: 0 0 8px; font-weight: 600; }

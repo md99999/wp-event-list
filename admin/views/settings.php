@@ -1,0 +1,181 @@
+<?php
+/**
+ * Event List - Settings (administrators only). Every value is escaped here.
+ *
+ * @package WPEventList
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$wpel_s = WPEL_Settings::all();
+?>
+<h1><?php esc_html_e( 'Event List - Settings', 'wp-event-list' ); ?></h1>
+
+<div class="wpel-disclaimer">
+	<h2><?php esc_html_e( 'Disclaimer', 'wp-event-list' ); ?></h2>
+	<p><strong><?php esc_html_e( 'You run this plugin at your own risk. The author accepts no responsibility or liability for any loss, damage or compromise arising from its use.', 'wp-event-list' ); ?></strong>
+		<?php esc_html_e( 'Every effort has been made to write it safely, but new vulnerabilities appear in software of every kind every day and no website can be guaranteed secure. It is provided as is, without warranty of any kind, under the GNU General Public License v3 or later.', 'wp-event-list' ); ?></p>
+	<p class="description"><?php esc_html_e( 'Test on a staging site first, keep backups of your database and files, keep WordPress, PHP, your theme and plugins up to date, and serve the site over HTTPS. The plugin stores the names, email addresses and phone numbers people enter; you are responsible for handling them under the privacy laws that apply to you. Full details are in the plugin\'s README.md.', 'wp-event-list' ); ?></p>
+	<p class="description"><?php esc_html_e( 'Found a security problem? Please report it privately by email to', 'wp-event-list' ); ?> <a href="mailto:sysop@maddogproductions.online">sysop@maddogproductions.online</a> <?php esc_html_e( '(not in a public GitHub issue).', 'wp-event-list' ); ?></p>
+</div>
+
+<?php require WPEL_DIR . 'admin/views/partials/health.php'; ?>
+
+<h2 id="wpel-page"><?php esc_html_e( 'Event List page', 'wp-event-list' ); ?></h2>
+<?php
+$wpel_pid    = WPEL_Pages::page_id();
+$wpel_pstat  = $wpel_pid ? get_post_status( $wpel_pid ) : '';
+$wpel_events = WPEL_Data::events();
+?>
+<p class="description"><?php esc_html_e( 'Visitors see the campaigns and reserve items on this page. It holds the shortcode [event_list], which lists every open campaign. Add the page to a menu under Appearance > Menus. To show one campaign somewhere else, put its shortcode (below) on any page or post.', 'wp-event-list' ); ?></p>
+<table class="widefat striped wpel-page-table">
+	<thead><tr>
+		<th><?php esc_html_e( 'Page', 'wp-event-list' ); ?></th>
+		<th><?php esc_html_e( 'Shortcode', 'wp-event-list' ); ?></th>
+		<th><?php esc_html_e( 'Status', 'wp-event-list' ); ?></th>
+	</tr></thead>
+	<tbody>
+		<tr>
+			<td>
+				<?php if ( $wpel_pid ) : ?>
+					<strong><?php echo esc_html( get_the_title( $wpel_pid ) ); ?></strong>
+					<?php if ( 'publish' === $wpel_pstat ) : ?>
+						&middot; <a href="<?php echo esc_url( get_permalink( $wpel_pid ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'wp-event-list' ); ?></span></a>
+					<?php endif; ?>
+					<?php if ( current_user_can( 'edit_page', $wpel_pid ) ) : ?>
+						&middot; <a href="<?php echo esc_url( get_edit_post_link( $wpel_pid, 'url' ) ); ?>"><?php esc_html_e( 'Edit', 'wp-event-list' ); ?></a>
+					<?php endif; ?>
+				<?php else : ?>
+					<?php esc_html_e( 'Event List', 'wp-event-list' ); ?>
+				<?php endif; ?>
+			</td>
+			<td><code>[event_list]</code></td>
+			<td>
+				<?php
+				if ( 'publish' === $wpel_pstat ) {
+					esc_html_e( 'Published', 'wp-event-list' );
+				} elseif ( $wpel_pid ) {
+					/* translators: %s: post status such as draft or private */
+					echo esc_html( sprintf( __( 'Not published (%s)', 'wp-event-list' ), (string) $wpel_pstat ) );
+				} else {
+					echo '<strong>' . esc_html__( 'Missing', 'wp-event-list' ) . '</strong>';
+				}
+				?>
+			</td>
+		</tr>
+		<?php foreach ( $wpel_events as $wpel_ev ) : ?>
+			<tr>
+				<td><?php echo esc_html( $wpel_ev->title ); ?> <span class="description">(<?php esc_html_e( 'one campaign', 'wp-event-list' ); ?>)</span></td>
+				<td><code>[event_list campaign="<?php echo esc_html( (int) $wpel_ev->id ); ?>"]</code></td>
+				<td><?php echo esc_html( 'open' === $wpel_ev->status ? __( 'Open', 'wp-event-list' ) : __( 'Closed', 'wp-event-list' ) ); ?></td>
+			</tr>
+		<?php endforeach; ?>
+	</tbody>
+</table>
+<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+	<?php WPEL_Admin::form_fields( 'wpel_setup_page' ); ?>
+	<?php submit_button( $wpel_pid ? __( 'Check / repair the Event List page', 'wp-event-list' ) : __( 'Create the Event List page', 'wp-event-list' ), 'secondary' ); ?>
+</form>
+
+<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+	<?php WPEL_Admin::form_fields( 'wpel_save_settings' ); ?>
+
+	<h2><?php esc_html_e( 'Who can reserve', 'wp-event-list' ); ?></h2>
+	<table class="form-table" role="presentation">
+		<tr>
+			<th scope="row"><?php esc_html_e( 'Require login', 'wp-event-list' ); ?></th>
+			<td><label><input type="checkbox" name="wpel[require_login]" value="1" <?php checked( $wpel_s['require_login'], 1 ); ?>> <?php esc_html_e( 'Only logged-in users (Subscriber or higher) may reserve items', 'wp-event-list' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Off by default: visitors only need to enter their name and contact details. Everyone can still see the list.', 'wp-event-list' ); ?></p></td>
+		</tr>
+		<tr>
+			<th scope="row"><?php esc_html_e( 'Required details', 'wp-event-list' ); ?></th>
+			<td>
+				<p><?php esc_html_e( 'Name is always required.', 'wp-event-list' ); ?></p>
+				<label><input type="checkbox" name="wpel[require_email]" value="1" <?php checked( $wpel_s['require_email'], 1 ); ?>> <?php esc_html_e( 'Require an email address', 'wp-event-list' ); ?></label><br>
+				<label><input type="checkbox" name="wpel[require_phone]" value="1" <?php checked( $wpel_s['require_phone'], 1 ); ?>> <?php esc_html_e( 'Require a phone number', 'wp-event-list' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Fields that are not required are still shown, as optional.', 'wp-event-list' ); ?></p>
+			</td>
+		</tr>
+	</table>
+
+	<h2><?php esc_html_e( 'Quantities and limits', 'wp-event-list' ); ?></h2>
+	<table class="form-table" role="presentation">
+		<tr>
+			<th scope="row"><label for="wpel-max"><?php esc_html_e( 'Maximum per reservation', 'wp-event-list' ); ?></label></th>
+			<td><input type="number" id="wpel-max" name="wpel[max_per_reservation]" min="1" max="<?php echo esc_attr( WPEL_Qty::HARD_MAX ); ?>" step="1" required class="small-text" value="<?php echo esc_attr( (int) $wpel_s['max_per_reservation'] ); ?>">
+				<p class="description"><?php esc_html_e( 'The most one person may reserve of an item in one go, 1 to 1,000,000. Each campaign can set its own. A reservation can never exceed what is still needed.', 'wp-event-list' ); ?></p></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="wpel-rate"><?php esc_html_e( 'Reservations per visitor per hour', 'wp-event-list' ); ?></label></th>
+			<td><input type="number" id="wpel-rate" name="wpel[rate_limit]" min="0" max="1000" step="1" required class="small-text" value="<?php echo esc_attr( (int) $wpel_s['rate_limit'] ); ?>">
+				<p class="description"><?php esc_html_e( 'Counted per logged-in user, or per IP address for visitors (stored only as a keyed hash). 0 turns the limit off. Visitors sharing one connection, such as a church Wi-Fi, share the limit.', 'wp-event-list' ); ?></p></td>
+		</tr>
+	</table>
+
+	<h2><?php esc_html_e( 'Messages', 'wp-event-list' ); ?></h2>
+	<table class="form-table" role="presentation">
+		<tr>
+			<th scope="row"><label for="wpel-empty"><?php esc_html_e( 'When everything is reserved', 'wp-event-list' ); ?></label></th>
+			<td><input type="text" id="wpel-empty" name="wpel[empty_message]" class="large-text" maxlength="<?php echo esc_attr( WPEL_Settings::EMPTY_MESSAGE_MAX ); ?>" value="<?php echo esc_attr( $wpel_s['empty_message'] ); ?>">
+				<p class="description"><?php esc_html_e( 'Shown under a campaign instead of its items once every item is reserved. The campaign stays listed until its sign-ups close (or, with no close time, until its date and time). Plain text.', 'wp-event-list' ); ?></p></td>
+		</tr>
+		<tr>
+			<th scope="row"><label for="wpel-none"><?php esc_html_e( 'When there are no active events', 'wp-event-list' ); ?></label></th>
+			<td><input type="text" id="wpel-none" name="wpel[none_message]" class="large-text" maxlength="<?php echo esc_attr( WPEL_Settings::EMPTY_MESSAGE_MAX ); ?>" value="<?php echo esc_attr( $wpel_s['none_message'] ); ?>">
+				<p class="description"><?php esc_html_e( 'Shown on the Event List page when no campaign is listed. Plain text.', 'wp-event-list' ); ?></p></td>
+		</tr>
+	</table>
+
+	<h2><?php esc_html_e( 'Uninstall', 'wp-event-list' ); ?></h2>
+	<table class="form-table" role="presentation">
+		<tr>
+			<th scope="row"><?php esc_html_e( 'Delete data', 'wp-event-list' ); ?></th>
+			<td>
+				<label><input type="checkbox" name="wpel[uninstall_delete]" value="1" <?php checked( $wpel_s['uninstall_delete'], 1 ); ?>> <?php esc_html_e( 'Delete all event list tables and settings when the plugin is deleted (cannot be undone)', 'wp-event-list' ); ?></label>
+				<?php if ( $wpel_s['uninstall_delete'] ) : ?>
+					<div class="wpel-danger"><strong><?php esc_html_e( 'This is ON.', 'wp-event-list' ); ?></strong>
+						<?php esc_html_e( 'Deleting the plugin from the Plugins screen will permanently erase every campaign, item, reservation and the audit log. The Event List page itself is kept. Untick and save to keep your data if you uninstall.', 'wp-event-list' ); ?></div>
+				<?php else : ?>
+					<div class="wpel-danger">
+						<p><strong><?php esc_html_e( 'Warning:', 'wp-event-list' ); ?></strong> <?php esc_html_e( 'with this on, deleting the plugin permanently erases all campaigns, items, reservations and the audit log. There is no undo: take a database backup first.', 'wp-event-list' ); ?></p>
+						<p><label><input type="checkbox" name="wpel[uninstall_ack]" value="1"> <?php esc_html_e( 'I understand this erases all event list data when the plugin is deleted.', 'wp-event-list' ); ?></label></p>
+						<p><label>
+							<?php
+							/* translators: %s: confirmation word */
+							printf( esc_html__( 'Type %s to confirm:', 'wp-event-list' ), '<code>' . esc_html( WPEL_Settings::DELETE_PHRASE ) . '</code>' );
+							?>
+							<input type="text" name="wpel[uninstall_phrase]" maxlength="20" autocomplete="off" spellcheck="false"></label></p>
+					</div>
+				<?php endif; ?>
+			</td>
+		</tr>
+	</table>
+
+	<?php submit_button( __( 'Save Settings', 'wp-event-list' ) ); ?>
+</form>
+
+<h2><?php esc_html_e( 'Who can do what', 'wp-event-list' ); ?></h2>
+<p class="description"><?php esc_html_e( 'Administrators, Editors, Authors and Contributors can maintain campaigns and their items (capability wpel_manage) and open the reservations report, which shows names, emails and phone numbers (wpel_reports). These settings are for Administrators only. Subscribers can only reserve. Change who holds a capability with any role editor plugin.', 'wp-event-list' ); ?></p>
+
+<h2><?php esc_html_e( 'Recent activity', 'wp-event-list' ); ?></h2>
+<table class="widefat striped">
+	<thead><tr>
+		<th><?php esc_html_e( 'When', 'wp-event-list' ); ?></th>
+		<th><?php esc_html_e( 'User', 'wp-event-list' ); ?></th>
+		<th><?php esc_html_e( 'Action', 'wp-event-list' ); ?></th>
+		<th><?php esc_html_e( 'Details', 'wp-event-list' ); ?></th>
+	</tr></thead>
+	<tbody>
+	<?php foreach ( WPEL_Audit::recent( 50 ) as $wpel_a ) : ?>
+		<?php $wpel_au = $wpel_a->user_id ? get_userdata( (int) $wpel_a->user_id ) : null; ?>
+		<tr>
+			<td><?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_a->created_at ) ); ?></td>
+			<td><?php echo esc_html( $wpel_au ? $wpel_au->user_login : __( 'visitor', 'wp-event-list' ) ); ?></td>
+			<td><?php echo esc_html( $wpel_a->action . ( $wpel_a->object_id ? ' #' . (int) $wpel_a->object_id : '' ) ); ?></td>
+			<td><?php echo esc_html( $wpel_a->details ); ?></td>
+		</tr>
+	<?php endforeach; ?>
+	</tbody>
+</table>
