@@ -378,17 +378,47 @@ class WPEL_Test_WPDB {
 
 	public function update( $table, array $data, array $where, $formats = null, $where_formats = null ) {
 		$name = $this->name( $table );
-		if ( array( 'id' ) !== array_keys( $where ) ) {
+		if ( ! isset( $where['id'] ) || array_diff( array_keys( $where ), array( 'id', 'event_id' ) ) ) {
 			throw new LogicException( 'Unknown update: ' . $table );
 		}
 		$id = (int) $where['id'];
 		if ( ! isset( $this->t[ $name ][ $id ] ) ) {
 			return 0;
 		}
+		if ( isset( $where['event_id'] ) && (int) $this->t[ $name ][ $id ]->event_id !== (int) $where['event_id'] ) {
+			return 0; // WHERE id = .. AND event_id = .. matches nothing.
+		}
 		foreach ( $data as $k => $v ) {
 			$this->t[ $name ][ $id ]->$k = $v;
 		}
 		return 1;
+	}
+	public function get_results( $q ) {
+		list( $sql, $a ) = $q;
+		$sql             = preg_replace( '/\s+/', ' ', $sql );
+		if ( preg_match( '/^SELECT \* FROM wp_wpel_items WHERE event_id = %d ORDER BY sort_order ASC, id ASC LIMIT 1000$/', $sql ) ) {
+			$rows = array_values(
+				array_filter(
+					$this->t['items'],
+					function ( $i ) use ( $a ) {
+						return (int) $i->event_id === (int) $a[0];
+					}
+				)
+			);
+			usort(
+				$rows,
+				function ( $x, $y ) {
+					return array( (int) $x->sort_order, (int) $x->id ) <=> array( (int) $y->sort_order, (int) $y->id );
+				}
+			);
+			return array_map(
+				function ( $r ) {
+					return clone $r;
+				},
+				$rows
+			);
+		}
+		throw new LogicException( 'Unknown get_results: ' . $sql );
 	}
 	public function delete( $table, array $where, $formats = null ) {
 		$name = $this->name( $table );

@@ -31,6 +31,11 @@ class WPEL_Admin {
 		'wpel_delete_event'    => array( 'delete_event', 'id', 'wpel_manage' ),
 		'wpel_save_item'       => array( 'save_item', 'id', 'wpel_manage' ),
 		'wpel_delete_item'     => array( 'delete_item', 'id', 'wpel_manage' ),
+		'wpel_reorder_items'   => array( 'reorder_items', 'id', 'wpel_manage' ),
+		'wpel_archive_event'   => array( 'archive_event', 'id', 'wpel_manage' ),
+		'wpel_duplicate_event' => array( 'duplicate_event', 'id', 'wpel_manage' ),
+		'wpel_restore_event'   => array( 'restore_event', 'id', 'wpel_manage' ),
+		'wpel_purge_event'     => array( 'purge_event', 'id', 'manage_options' ),
 		'wpel_cancel'          => array( 'cancel', 'id', 'wpel_reports' ),
 		'wpel_export'          => array( 'export', '', 'wpel_reports' ),
 		'wpel_save_settings'   => array( 'save_settings', '', 'manage_options' ),
@@ -67,6 +72,10 @@ class WPEL_Admin {
 		$page = sanitize_key( (string) ( is_string( WPEL_Util::get( 'page' ) ) ? WPEL_Util::get( 'page' ) : '' ) );
 		if ( array_key_exists( $page, self::pages() ) ) {
 			wp_enqueue_style( 'wpel-admin', WPEL_URL . 'assets/admin.css', array(), WPEL_VERSION );
+			if ( 'wpel-events' === $page ) {
+				// Item reordering (drag and drop, up/down buttons). No data is passed in; it reads the table.
+				wp_enqueue_script( 'wpel-admin', WPEL_URL . 'assets/admin.js', array(), WPEL_VERSION, true );
+			}
 		}
 	}
 
@@ -99,7 +108,7 @@ class WPEL_Admin {
 	}
 
 	/** Fragments a redirect may carry: a fixed list, so no request value reaches the URL fragment. */
-	const FRAGMENTS = array( 'wpel-item-form' );
+	const FRAGMENTS = array( 'wpel-item-form', 'wpel-items', 'wpel-purge' );
 
 	private static function go( $page, array $args = array(), $fragment = '' ) {
 		$url = self::url( $page, $args );
@@ -221,6 +230,66 @@ class WPEL_Admin {
 			WPEL_Util::notice( __( 'Item deleted.', 'wp-event-list' ) );
 		}
 		self::go( 'wpel-events', $item ? array( 'edit' => (int) $item->event_id ) : array() );
+	}
+
+	/** Save the item order of campaign $id (the nonce is bound to it) in one request. */
+	public static function handle_reorder_items( $id ) {
+		$order  = WPEL_Util::post( 'wpel_order', array() );
+		$result = WPEL_Data::reorder_items( $id, is_array( $order ) ? $order : array() );
+		if ( is_wp_error( $result ) ) {
+			self::notice_error( $result );
+		} else {
+			WPEL_Util::notice( __( 'Item order saved.', 'wp-event-list' ) );
+		}
+		self::go( 'wpel-events', array( 'edit' => $id ), 'wpel-items' );
+	}
+
+	public static function handle_duplicate_event( $id ) {
+		$result = WPEL_Data::duplicate_event( $id );
+		if ( is_wp_error( $result ) ) {
+			self::notice_error( $result );
+			self::go( 'wpel-events' );
+		}
+		WPEL_Util::notice( __( 'Copy created with status Closed and every reserved count at 0. Set the new date and time (and sign-up times if you use them), check the details, then set the status to Open.', 'wp-event-list' ) );
+		self::go( 'wpel-events', array( 'edit' => $result ) );
+	}
+
+	public static function handle_archive_event( $id ) {
+		$result = WPEL_Data::set_archived( $id, true );
+		if ( is_wp_error( $result ) ) {
+			self::notice_error( $result );
+			self::go( 'wpel-events' );
+		}
+		WPEL_Util::notice( __( 'Campaign archived. It is hidden from the Event List page and its reservations stay in the report. Find it under Archived.', 'wp-event-list' ) );
+		self::go( 'wpel-events', array( 'view' => 'archived' ) );
+	}
+
+	public static function handle_restore_event( $id ) {
+		$result = WPEL_Data::set_archived( $id, false );
+		if ( is_wp_error( $result ) ) {
+			self::notice_error( $result );
+			self::go( 'wpel-events', array( 'view' => 'archived' ) );
+		}
+		WPEL_Util::notice( __( 'Campaign restored with status Closed. Set it to Open to show it again.', 'wp-event-list' ) );
+		self::go( 'wpel-events', array( 'edit' => $id ) );
+	}
+
+	public static function handle_purge_event( $id ) {
+		$raw    = self::posted();
+		$result = WPEL_Data::purge_event( $id, ! empty( $raw['purge_ack'] ), isset( $raw['purge_phrase'] ) ? $raw['purge_phrase'] : '' );
+		if ( is_wp_error( $result ) ) {
+			self::notice_error( $result );
+			self::go( 'wpel-events', array( 'edit' => $id ), 'wpel-purge' );
+		}
+		WPEL_Util::notice(
+			sprintf(
+				/* translators: 1: number of items, 2: number of reservations */
+				__( 'Campaign deleted permanently, with %1$s items and %2$s reservations.', 'wp-event-list' ),
+				number_format_i18n( $result['items'] ),
+				number_format_i18n( $result['reservations'] )
+			)
+		);
+		self::go( 'wpel-events', array( 'view' => 'archived' ) );
 	}
 
 	public static function handle_cancel( $id ) {

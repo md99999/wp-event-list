@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -15,7 +15,9 @@ Event sign-up lists, like an Angel Tree or a covered dish supper. List what each
 WP Event List lets a church, school or club post what an event needs and lets people sign up to bring it. The list counts down as items are reserved, until everything is accounted for.
 
 * **Campaigns.** Each campaign is the event itself, such as "Angel Tree" or "Covered Dish Supper". It has a name, a date and time, and a place. It can also have a description, a brochure image, an "Event Details" link to a page or PDF, and times when sign-ups open and close. Several campaigns can run at once.
-* **Items.** Add what is needed and how many, from 1 to 1,000,000, with an optional thumbnail image.
+* **Items.** Add what is needed and how many, from 1 to 1,000,000, with an optional thumbnail image. Drag them into order, or use the up and down buttons.
+* **Run it again.** Duplicate a campaign for next year: the items come along with nothing reserved, ready for a new date.
+* **Archive and delete.** Archive finished campaigns to tidy the list; Administrators can then delete them permanently, with their reservations, after downloading a CSV copy.
 * **Event summary.** With several campaigns running, the Event List page lists them first, each with a thumbnail, date, place, how much is still needed and a View items button. With just one, its items show straight away.
 * **Campaign owners.** Each campaign belongs to whoever created it; Administrators and Editors can reassign it. An optional setting restricts Authors and Contributors to their own campaigns, for when different groups run different events.
 * **Public list.** Each campaign's list is a numbered table showing #, Item, Description, Image and Qty needed. Each item has a Reserve button, which becomes a disabled "All Reserved" once the item is taken.
@@ -52,7 +54,7 @@ Please report security problems privately. Email sysop@maddogproductions.online,
 
 == Installation ==
 
-1. Go to Plugins > Add New > Upload Plugin, choose wp-event-list-1.1.1.zip, and press Install Now. The plugin folder must be named exactly `wp-event-list`.
+1. Go to Plugins > Add New > Upload Plugin, choose wp-event-list-1.2.0.zip, and press Install Now. The plugin folder must be named exactly `wp-event-list`.
 2. Activate WP Event List. This creates an "Event List" page.
 3. Open Event List > Settings. Read the disclaimer, check Installation health, and choose your options.
 4. Open Event List > Campaigns & Items and press Add Campaign. Enter the date, time and place, save, then add the items.
@@ -84,6 +86,11 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.2.0 =
+* Duplicate a campaign with its items and counts reset.
+* Archive, restore, and (Administrators) permanently delete campaigns with their reservations.
+* Drag-and-drop item order, with up and down buttons.
+
 = 1.1.1 =
 * Fix: sign-ups can no longer be set to close after the event, or to open at or after it.
 
@@ -95,6 +102,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds duplicate, archive, permanent delete and drag-and-drop item order.
 
 = 1.1.1 =
 Stops sign-up times being set after the event date and time.
