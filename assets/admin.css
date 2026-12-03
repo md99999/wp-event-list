@@ -25,3 +25,12 @@
 .wpel-health-error { background: #fee2e2; color: #7f1d1d; }
 .wpel-health-items { margin: 4px 0 0 16px; list-style: disc; }
 .wpel-health-form { margin-top: 12px; }
+.wpel-status-archived { background: #e5e7eb; color: #374151; }
+.wpel-wrap .wpel-col-move { width: 72px; white-space: nowrap; }
+.wpel-wrap .wpel-handle { cursor: grab; display: inline-block; padding: 0 4px; color: #646970; user-select: none; }
+.wpel-wrap .wpel-move { padding: 0 3px; color: #2271b1; text-decoration: none; }
+.wpel-wrap .wpel-move:focus { box-shadow: 0 0 0 2px #2271b1; outline: 0; }
+.wpel-wrap tr.wpel-dragging { opacity: .5; }
+.wpel-wrap .wpel-order-form { margin: 8px 0 16px; display: flex; gap: 8px; align-items: center; }
+.wpel-wrap .wpel-order-status { color: #646970; }
+.wpel-wrap .wpel-danger h3 { margin-top: 8px; }

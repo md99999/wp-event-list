@@ -207,6 +207,32 @@ foreach ( array( '2026-02-30T10:00', '2026-12-05T25:00', 'tomorrow', '2026-12-05
 }
 $r = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => array( '2026-12-05T09:00' ) ) ) );
 wpel_check( is_wp_error( $r ), 'campaign refuses a sign-up date sent as an array' );
+
+// Sign-up times against the event date and time (2026-12-20 17:00).
+$codes = function ( $r ) {
+	return is_wp_error( $r ) ? array_keys( (array) ( new ReflectionProperty( 'WP_Error', 'errors' ) )->getValue( $r ) ) : array();
+};
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_close' => '2026-12-20T17:01' ) ) );
+wpel_check( in_array( 'wpel_close_after', $codes( $r ), true ) && 2 === count( $db()->t['events'] ), 'refuses sign-ups closing one minute after the event' );
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_close' => '2027-01-15T09:00' ) ) );
+wpel_check( in_array( 'wpel_close_after', $codes( $r ), true ) && 2 === count( $db()->t['events'] ), 'refuses sign-ups closing weeks after the event' );
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => '2026-12-20T17:00' ) ) );
+wpel_check( in_array( 'wpel_open_after', $codes( $r ), true ) && 2 === count( $db()->t['events'] ), 'refuses sign-ups opening at the event time' );
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => '2026-12-21T09:00' ) ) );
+wpel_check( in_array( 'wpel_open_after', $codes( $r ), true ) && 2 === count( $db()->t['events'] ), 'refuses sign-ups opening after the event' );
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => '2026-12-21T09:00', 'signup_close' => '2026-12-22T09:00' ) ) );
+wpel_check( 2 === count( array_intersect( array( 'wpel_open_after', 'wpel_close_after' ), $codes( $r ) ) ), 'reports both open and close after the event' );
+$before = count( $db()->t['events'] );
+$r = WPEL_Data::save_event( 0, $camp( array( 'signup_open' => '2026-12-20T16:59', 'signup_close' => '2026-12-20T17:00' ) ) );
+wpel_check( is_int( $r ) && count( $db()->t['events'] ) === $before + 1 && '2026-12-20 17:00:00' === $db()->t['events'][ $r ]->signup_close, 'accepts sign-ups closing exactly at the event time, opening one minute before' );
+unset( $db()->t['events'][ $r ] );
+// An existing campaign with a bad close time is not changed.
+$ok  = WPEL_Data::save_event( 0, $camp( array( 'signup_close' => '2026-12-15T21:00' ) ) );
+$r   = WPEL_Data::save_event( $ok, $camp( array( 'signup_close' => '2026-12-25T21:00' ) ) );
+wpel_check( is_wp_error( $r ) && '2026-12-15 21:00:00' === $db()->t['events'][ $ok ]->signup_close, 'editing a campaign to close after its event is refused; the saved time stays' );
+$r   = WPEL_Data::save_event( $ok, $camp( array( 'event_start' => '2026-12-10T17:00', 'signup_close' => '2026-12-15T21:00' ) ) );
+wpel_check( is_wp_error( $r ) && '2026-12-20 17:00:00' === $db()->t['events'][ $ok ]->event_start, 'moving the event before its sign-ups close is refused too' );
+unset( $db()->t['events'][ $ok ] );
 $r = WPEL_Data::save_event( 0, $camp( array( 'location' => str_repeat( 'x', 151 ) ) ) );
 wpel_check( 3 === $r && 150 === strlen( $db()->t['events'][3]->location ), 'admin place is capped at 150 characters' );
 $r = WPEL_Data::save_event( 0, $camp( array( 'location' => 'Hall <script>alert(1)</script>' ) ) );

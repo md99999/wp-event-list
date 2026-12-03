@@ -23,7 +23,7 @@ class WPEL_Settings {
 			'require_login'       => 0,  // Only logged-in users (Subscriber or higher) may reserve.
 			'require_email'       => 1,
 			'require_phone'       => 1,
-			'max_per_reservation' => 10, // Site-wide default; each event can set its own (1 to 1,000,000).
+			'max_per_reservation' => 1,  // Site-wide default for new installs; each campaign can set its own (1 to 1,000,000). A saved value is never replaced.
 			'rate_limit'          => 10, // Reservations per visitor per hour; 0 turns the limit off.
 			'empty_message'       => __( 'All items have been accounted for at this time. Thank you!', 'wp-event-list' ),
 			'none_message'        => __( 'There are no active events at this time.', 'wp-event-list' ),

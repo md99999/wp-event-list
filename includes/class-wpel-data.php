@@ -20,7 +20,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class WPEL_Data {
 
-	const STATUSES = array( 'open', 'closed' );
+	/** Campaign statuses. Archived: hidden from the public page and the main admin list, reservations kept. */
+	const STATUSES = array( 'open', 'closed', 'archived' );
+
+	/** Word an Administrator types to delete a campaign permanently. */
+	const PURGE_PHRASE = 'DELETE';
+
+	/** Most items one reorder request may carry (same as the items() limit). */
+	const REORDER_MAX = 1000;
 
 	const TITLE_MAX    = 150;
 	const ITEM_MAX     = 150;
@@ -47,13 +54,15 @@ class WPEL_Data {
 	 * Campaigns for the admin list and report filters, newest first, with item
 	 * totals. Limited to the current user's own when WPEL_Access says so.
 	 */
-	public static function events() {
+	public static function events( $archived = null ) {
 		global $wpdb;
 		$e     = WPEL_DB::table( 'events' );
 		$i     = WPEL_DB::table( 'items' );
 		$scope = WPEL_Access::scope();
-		$sql   = "SELECT e.*, COUNT(i.id) AS item_count, COALESCE(SUM(i.qty_needed),0) AS total_needed, COALESCE(SUM(i.qty_reserved),0) AS total_reserved FROM $e e LEFT JOIN $i i ON i.event_id = e.id WHERE ( %d = 0 OR e.owner_id = %d ) GROUP BY e.id ORDER BY e.event_start DESC LIMIT 500";
-		return $wpdb->get_results( $wpdb->prepare( $sql, $scope, $scope ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed SQL with placeholders.
+		// null: every campaign (report filter); false: not archived (main list); true: archived only.
+		$where = null === $archived ? '' : ( $archived ? " AND e.status = 'archived'" : " AND e.status <> 'archived'" ); // Fixed fragments only.
+		$sql   = "SELECT e.*, COUNT(i.id) AS item_count, COALESCE(SUM(i.qty_needed),0) AS total_needed, COALESCE(SUM(i.qty_reserved),0) AS total_reserved FROM $e e LEFT JOIN $i i ON i.event_id = e.id WHERE ( %d = 0 OR e.owner_id = %d )$where GROUP BY e.id ORDER BY e.event_start DESC LIMIT 500";
+		return $wpdb->get_results( $wpdb->prepare( $sql, $scope, $scope ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed SQL fragments with placeholders.
 	}
 
 	/** A campaign the current user may see and change in the admin, or null. */
@@ -195,6 +204,13 @@ class WPEL_Data {
 		if ( is_string( $open ) && is_string( $close ) && $open >= $close ) {
 			$errors->add( 'wpel_window', __( 'Sign-ups must open before they close.', 'wp-event-list' ) );
 		}
+		// Both are 'Y-m-d H:i:s' in the site time zone, so string order is time order.
+		if ( is_string( $start ) && is_string( $close ) && $close > $start ) {
+			$errors->add( 'wpel_close_after', __( 'Sign-ups must close at or before the event date and time. Leave Sign-ups close blank to close them when the event starts.', 'wp-event-list' ) );
+		}
+		if ( is_string( $start ) && is_string( $open ) && $open >= $start ) {
+			$errors->add( 'wpel_open_after', __( 'Sign-ups must open before the event date and time.', 'wp-event-list' ) );
+		}
 		$image = WPEL_Util::image_url( self::raw( $raw, 'image_url' ) );
 		if ( null === $image ) {
 			$errors->add( 'wpel_image', __( 'The image URL must be a complete https:// address (at most 2,048 characters), or blank.', 'wp-event-list' ) );
@@ -277,7 +293,7 @@ class WPEL_Data {
 		}
 		$r = WPEL_DB::table( 'reservations' );
 		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $r WHERE event_id = %d", (int) $id ) ) > 0 ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			return new WP_Error( 'wpel_in_use', __( 'People have reserved items for this campaign, so it cannot be deleted. Set its status to Closed instead; the reservations stay in the report.', 'wp-event-list' ) );
+			return new WP_Error( 'wpel_in_use', __( 'People have reserved items for this campaign, so it cannot be deleted here. Archive it instead: it leaves the list and the reservations stay in the report. An Administrator can then delete it permanently, with its reservations, from the Archived campaigns.', 'wp-event-list' ) );
 		}
 		$wpdb->query( 'START TRANSACTION' );
 		$a = $wpdb->delete( WPEL_DB::table( 'items' ), array( 'event_id' => (int) $id ), array( '%d' ) );
@@ -291,9 +307,216 @@ class WPEL_Data {
 		return true;
 	}
 
+	/**
+	 * Archive a campaign (status archived) or restore it (status closed, so it
+	 * is not published again by accident). Owner rules apply.
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function set_archived( $id, $archive ) {
+		global $wpdb;
+		$ev = self::own_event( $id );
+		if ( ! $ev ) {
+			return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
+		}
+		$status = $archive ? 'archived' : 'closed';
+		if ( $archive === ( 'archived' === $ev->status ) ) {
+			return true; // Already there.
+		}
+		$ok = $wpdb->update(
+			WPEL_DB::table( 'events' ),
+			array(
+				'status'     => $status,
+				'updated_at' => WPEL_Util::now(),
+				'updated_by' => get_current_user_id(),
+			),
+			array( 'id' => (int) $ev->id ),
+			array( '%s', '%s', '%d' ),
+			array( '%d' )
+		);
+		if ( false === $ok ) {
+			return new WP_Error( 'wpel_db', __( 'The campaign could not be updated.', 'wp-event-list' ) );
+		}
+		WPEL_Audit::log( $archive ? 'event_archive' : 'event_restore', 'event', (int) $ev->id, $ev->title );
+		return true;
+	}
+
+	/**
+	 * Delete an archived campaign for good, with its items and every
+	 * reservation (names, emails, phones). Administrators only; the caller
+	 * also checks the nonce. Needs the warning tick and the typed word.
+	 *
+	 * @return array|WP_Error Counts deleted: items, reservations.
+	 */
+	public static function purge_event( $id, $ack, $phrase ) {
+		global $wpdb;
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'wpel_cap', __( 'Only Administrators can delete a campaign permanently.', 'wp-event-list' ) );
+		}
+		$ev = self::own_event( $id );
+		if ( ! $ev ) {
+			return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
+		}
+		if ( 'archived' !== $ev->status ) {
+			return new WP_Error( 'wpel_not_archived', __( 'Archive the campaign before deleting it permanently.', 'wp-event-list' ) );
+		}
+		$phrase = is_string( $phrase ) ? trim( wp_unslash( $phrase ) ) : '';
+		if ( empty( $ack ) || self::PURGE_PHRASE !== $phrase ) {
+			return new WP_Error( 'wpel_confirm', __( 'To delete permanently, tick the box and type DELETE.', 'wp-event-list' ) );
+		}
+		$r  = WPEL_DB::table( 'reservations' );
+		$id = (int) $ev->id;
+		$wpdb->query( 'START TRANSACTION' );
+		$res   = $wpdb->delete( $r, array( 'event_id' => $id ), array( '%d' ) );
+		$items = $wpdb->delete( WPEL_DB::table( 'items' ), array( 'event_id' => $id ), array( '%d' ) );
+		$evs   = $wpdb->delete( WPEL_DB::table( 'events' ), array( 'id' => $id ), array( '%d' ) );
+		if ( false === $res || false === $items || 1 !== (int) $evs ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'wpel_db', __( 'The campaign could not be deleted. Nothing was changed.', 'wp-event-list' ) );
+		}
+		$wpdb->query( 'COMMIT' );
+		// The log keeps the title and counts only, never anyone's details.
+		WPEL_Audit::log( 'event_purge', 'event', $id, $ev->title . ' (' . (int) $items . ' items, ' . (int) $res . ' reservations)' );
+		return array(
+			'items'        => (int) $items,
+			'reservations' => (int) $res,
+		);
+	}
+
+	/** Reservations (any status) recorded for a campaign. */
+	public static function reservation_count( $event_id ) {
+		global $wpdb;
+		$r = WPEL_DB::table( 'reservations' );
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $r WHERE event_id = %d", (int) $event_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * Copy a campaign and its items as a new, Closed campaign, ready for a new
+	 * date: every reserved count starts at 0, no reservations are copied, and
+	 * the sign-up open and close times are cleared. The copy belongs to the
+	 * current user. Owner rules apply to the original.
+	 *
+	 * @return int|WP_Error The new campaign's id.
+	 */
+	public static function duplicate_event( $id ) {
+		global $wpdb;
+		$ev = self::own_event( $id );
+		if ( ! $ev ) {
+			return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
+		}
+		$now   = WPEL_Util::now();
+		$user  = (int) get_current_user_id();
+		/* translators: %s: campaign name */
+		$title = WPEL_Util::cap( sprintf( __( '%s (copy)', 'wp-event-list' ), $ev->title ), self::TITLE_MAX );
+		$items = self::items( (int) $ev->id );
+		$wpdb->query( 'START TRANSACTION' );
+		$ok = $wpdb->insert(
+			WPEL_DB::table( 'events' ),
+			array(
+				'title'               => $title,
+				'description'         => (string) $ev->description,
+				'location'            => (string) $ev->location,
+				'event_start'         => (string) $ev->event_start,
+				'image_url'           => (string) $ev->image_url,
+				'info_url'            => (string) $ev->info_url,
+				'max_per_reservation' => (int) $ev->max_per_reservation,
+				'status'              => 'closed',
+				'created_at'          => $now,
+				'updated_at'          => $now,
+				'created_by'          => $user,
+				'updated_by'          => $user,
+				'owner_id'            => $user,
+			),
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%d', '%d' )
+		);
+		$new = $ok ? (int) $wpdb->insert_id : 0;
+		if ( ! $new ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'wpel_db', __( 'The campaign could not be copied.', 'wp-event-list' ) );
+		}
+		foreach ( $items as $it ) {
+			$ok = $wpdb->insert(
+				WPEL_DB::table( 'items' ),
+				array(
+					'event_id'     => $new,
+					'sort_order'   => (int) $it->sort_order,
+					'name'         => (string) $it->name,
+					'description'  => (string) $it->description,
+					'image_url'    => (string) $it->image_url,
+					'qty_needed'   => (int) $it->qty_needed,
+					'qty_reserved' => 0,
+					'created_at'   => $now,
+					'updated_at'   => $now,
+				),
+				array( '%d', '%d', '%s', '%s', '%s', '%d', '%d', '%s', '%s' )
+			);
+			if ( false === $ok ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new WP_Error( 'wpel_db', __( 'The campaign could not be copied.', 'wp-event-list' ) );
+			}
+		}
+		$wpdb->query( 'COMMIT' );
+		WPEL_Audit::log( 'event_duplicate', 'event', $new, 'copy of ' . (int) $ev->id . ': ' . $title );
+		return $new;
+	}
+
+	/** How many archived campaigns the current user may see. */
+	public static function archived_count() {
+		return count( self::events( true ) );
+	}
+
 	/* ---------------------------------------------------------------------
 	 * Items.
 	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Save a new item order for one campaign in one request. $order must list
+	 * every item of the campaign exactly once, as strict ids; anything else
+	 * (a missing, extra, repeated or foreign id) refuses the whole request.
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function reorder_items( $event_id, $order ) {
+		global $wpdb;
+		$ev = self::own_event( $event_id );
+		if ( ! $ev ) {
+			return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
+		}
+		if ( ! is_array( $order ) || ! $order || count( $order ) > self::REORDER_MAX ) {
+			return new WP_Error( 'wpel_order', __( 'The new order could not be read. Reload the page and try again.', 'wp-event-list' ) );
+		}
+		$ids = array();
+		foreach ( array_values( $order ) as $raw ) {
+			$item_id = WPEL_Util::id( $raw );
+			if ( ! $item_id || isset( $ids[ $item_id ] ) ) {
+				return new WP_Error( 'wpel_order', __( 'The new order could not be read. Reload the page and try again.', 'wp-event-list' ) );
+			}
+			$ids[ $item_id ] = true;
+		}
+		$have = array();
+		foreach ( self::items( (int) $ev->id ) as $it ) {
+			$have[ (int) $it->id ] = true;
+		}
+		if ( count( $have ) !== count( $ids ) || array_diff_key( $ids, $have ) ) {
+			return new WP_Error( 'wpel_order', __( 'The list of items has changed since the page was loaded. Reload the page and try again.', 'wp-event-list' ) );
+		}
+		$t   = WPEL_DB::table( 'items' );
+		$now = WPEL_Util::now();
+		$pos = 0;
+		$wpdb->query( 'START TRANSACTION' );
+		foreach ( array_keys( $ids ) as $item_id ) {
+			++$pos;
+			// Bound to the campaign too, so even a race cannot touch another campaign's item.
+			$ok = $wpdb->update( $t, array( 'sort_order' => $pos, 'updated_at' => $now ), array( 'id' => $item_id, 'event_id' => (int) $ev->id ), array( '%d', '%s' ), array( '%d', '%d' ) );
+			if ( false === $ok ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new WP_Error( 'wpel_db', __( 'The new order could not be saved.', 'wp-event-list' ) );
+			}
+		}
+		$wpdb->query( 'COMMIT' );
+		WPEL_Audit::log( 'item_reorder', 'event', (int) $ev->id, $pos . ' items' );
+		return true;
+	}
 
 	public static function items( $event_id ) {
 		global $wpdb;
