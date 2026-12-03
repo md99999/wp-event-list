@@ -1,10 +1,20 @@
 # Security Policy
 
+## Supported versions
+
+| Version | Security fixes |
+| --- | :-: |
+| 1.0.x (latest release) | ✓ |
+| Anything older, or an unreleased branch | ✗ |
+
+Only the latest release receives security fixes. Please update before reporting, in case the problem is already fixed.
+
 ## Reporting a vulnerability
 
-Please report security problems **privately, by email**, rather than opening a public GitHub issue or pull request:
+Please report security problems **privately**. Do not open a public GitHub issue, pull request or discussion. Use either of these:
 
-**sysop@maddogproductions.online**
+- **GitHub private reporting**: on the repository page, open **Security > Report a vulnerability**. Only the maintainer can see the report. (If you don't see the button, use email.)
+- **Email**: **sysop@maddogproductions.online**
 
 Please do not post the details anywhere public until a fixed version has been released, so that sites running the plugin are not exposed in the meantime.
 
@@ -15,22 +25,47 @@ Please do not post the details anywhere public until a fixed version has been re
 - the plugin version (shown on the Plugins screen and in *Event List > Settings > Installation health*)
 - WordPress and PHP versions, the web server and anything unusual about the site
 - whether the attacker needs to be logged in, and with which role
-- any proof-of-concept, patch or suggested fix you have
+- any proof of concept, patch or suggested fix you have
 
 Please do not include real names, email addresses or phone numbers from a live site in a report.
 
 ### What to expect
 
-This is a volunteer project maintained by one person, so please be patient. The aim is to acknowledge a report within a week, agree on how serious it is, release a fixed version, and credit you in the changelog if you would like that. No bounty is offered.
+This is a volunteer project maintained by one person, so please be patient. The aim is to:
 
-## Supported versions
+1. acknowledge your report within a week;
+2. agree with you on how serious it is;
+3. release a fixed version, and publish a GitHub security advisory once sites have had a chance to update;
+4. credit you in the changelog and advisory, if you would like that.
 
-Only the latest release receives security fixes.
+No bug bounty is offered.
 
-## How the plugin handles input
+### Scope
 
-See the *Security* section of [README.md](README.md#security): strict whole-number quantities with atomic, conditional database updates; prepared SQL with whitelisted table names; nonces plus capability checks on every state-changing request; length-limited, validated input that is refused rather than truncated on the public form; escaping on all output; https-only image URLs; CSV formula neutralising; and bot checks (honeypot, signed time stamp, rate limit). That list is what to check, not a claim that the code is flawless.
+In scope: the code in this repository, as installed from a release zip.
+
+Out of scope: problems that need an administrator account (administrators can already run any code on a WordPress site), problems in WordPress itself, PHP, the web server or other plugins, missing security headers that the plugin does not control, denial of service by flooding, and reports from automated scanners without a working proof of concept.
+
+## Security measures in the plugin
+
+This list says what to check. It is not a claim that the code is flawless. Details are in the *Security* section of [README.md](README.md#security).
+
+- **Quantities**: the reserve quantity must be 1 to 7 ASCII digits. Negatives, signs, decimals, exponents, hex, trailing text, arrays, non-ASCII digits and overflow-sized values are refused, never coerced. The allowed range is 1 to the smallest of 1,000,000, the maximum per reservation, and what is still needed.
+- **Race conditions**: reserving is one conditional, atomic `UPDATE` inside a transaction with the reservation insert, on InnoDB. Cancelling and lowering the quantity needed are conditional as well.
+- **Sign-up window**: the open and close times are checked in PHP and again inside the atomic `UPDATE`, so a form loaded earlier cannot be submitted before sign-ups open or after they close.
+- **SQL injection**: every query is prepared, and table names come from a fixed whitelist.
+- **XSS**: all output is escaped. Public fields containing `<` or `>` are refused. Admin notices are never reflected from the URL.
+- **Input limits**: public fields have hard length limits (name 100, email 100, phone 30) and over-long input is refused rather than cut. Malformed UTF-8 and control characters are refused. Admin text is sanitised and capped.
+- **URLs**: image and Event Details links must be https, carry no credentials, quotes, brackets, backslashes or control characters, and are refused if WordPress's URL cleaning would change them. Links open with `rel="noopener noreferrer"`. The server never fetches them.
+- **Dates**: they must match the date picker format exactly, impossible dates are refused, and sign-ups must open before they close.
+- **CSRF and access control**: every state-changing request needs a nonce bound to its action and record, plus a capability check. Admin views are included from a fixed list, so no request value reaches a file path.
+- **Personal data**: the confirmation page is reached by a random one-time token, and no personal data is put in a URL. Form pages send `no-cache` and `Referrer-Policy: no-referrer`. The audit log stores no IP addresses. WordPress privacy export and erase are supported.
+- **CSV export**: it requires POST, a nonce and the `wpel_reports` capability, and cells are neutralised against spreadsheet formula injection.
+- **Bots**: the form has a honeypot, a signed minimum-fill-time stamp, and a per-visitor hourly rate limit keyed by a hash of the IP address or user. There are hooks for a CAPTCHA plugin.
+- **Direct access**: every PHP file exits unless WordPress loaded it. Every folder has an `index.php` and deny rules in `.htaccess`. README.md gives the equivalent rules for nginx.
+- **Installation health check**: it warns about a branch-named folder, a second copy, a `.git` folder, unexpected files and files served directly.
+- **Uninstall**: data is deleted only after a warning tick and the typed word `DELETE`, checked on the server.
 
 ## If you deploy from a git clone or a GitHub "Download ZIP"
 
-Install a release zip, or build one as README.md describes. The plugin's *Installation health* check warns about a branch-named folder, a second copy, a `.git` folder and unexpected files, and the bundled `.htaccess` files block direct requests on Apache. On nginx, add the rules from README.md.
+Install a release zip instead, or build one as README.md describes. A clone carries `.git` and development files into your web root, and a "Download ZIP" folder is named after the branch, so a later proper install becomes a second copy. The *Installation health* check warns about both.
