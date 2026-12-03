@@ -90,6 +90,7 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * Duplicate a campaign with its items and counts reset.
 * Archive, restore, and (Administrators) permanently delete campaigns with their reservations.
 * Drag-and-drop item order, with up and down buttons.
+* Maximum per reservation now defaults to 1 for new installs and new campaigns; saved values are kept.
 
 = 1.1.1 =
 * Fix: sign-ups can no longer be set to close after the event, or to open at or after it.

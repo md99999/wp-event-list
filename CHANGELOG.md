@@ -10,6 +10,7 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 - **Archive and restore.** Archiving hides a campaign from the Event List page and moves it to a new *Archived* view, keeping its items and reservations in the report. Restoring brings it back as Closed. Follows the *own campaigns only* setting.
 - **Permanent delete** (Administrators only) for an archived campaign: offers a CSV download of its reservations first, then needs a tick and the typed word `DELETE`, and removes the campaign, its items and its reservations (and so the personal data) in one transaction. The audit log keeps only the title and counts.
 - **Easier item order:** drag rows by their handle, or use the up and down buttons (keyboard and screen-reader friendly), then press *Save order* once.
+- **Maximum per reservation defaults to 1**: on new installs (site setting) and on new campaigns, where the field starts at 1. Admins can change it (1 to 1,000,000). Values already saved are kept; an existing campaign left blank still uses the site setting.
 - A good-practice note on the campaigns screen: archive finished campaigns, and delete them once their sign-up details are no longer needed.
 
 ### Security

@@ -110,7 +110,8 @@ $wpel_e    = array(
 	'info_url'            => $wpel_pick( $wpel_kept, 'info_url', $wpel_event ? $wpel_event->info_url : '' ),
 	'signup_open'         => $wpel_pick( $wpel_kept, 'signup_open', $wpel_event ? WPEL_Util::to_input_datetime( $wpel_event->signup_open ) : '' ),
 	'signup_close'        => $wpel_pick( $wpel_kept, 'signup_close', $wpel_event ? WPEL_Util::to_input_datetime( $wpel_event->signup_close ) : '' ),
-	'max_per_reservation' => $wpel_pick( $wpel_kept, 'max_per_reservation', ( $wpel_event && (int) $wpel_event->max_per_reservation > 0 ) ? (string) (int) $wpel_event->max_per_reservation : '' ),
+	// New campaigns start at 1; an existing one shows its own value, or blank when it uses the site default.
+	'max_per_reservation' => $wpel_pick( $wpel_kept, 'max_per_reservation', $wpel_event ? ( (int) $wpel_event->max_per_reservation > 0 ? (string) (int) $wpel_event->max_per_reservation : '' ) : '1' ),
 	'status'              => $wpel_pick( $wpel_kept, 'status', $wpel_event ? $wpel_event->status : 'open' ),
 	'owner_id'            => $wpel_pick( $wpel_kept, 'owner_id', $wpel_event ? (string) (int) $wpel_event->owner_id : (string) get_current_user_id() ),
 );

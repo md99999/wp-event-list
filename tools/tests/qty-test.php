@@ -123,6 +123,11 @@ foreach ( array( '0', '-1', '1000001', '9999999', '1e6', '5.5', '', 'x' ) as $ra
 }
 
 /* ----------------------------------------- Settings: the admin maximum. */
+wpel_check( 1 === WPEL_Settings::defaults()['max_per_reservation'], 'a new install defaults the maximum per reservation to 1' );
+wpel_reset();
+wpel_check( 10 === WPEL_Settings::max_per_reservation(), 'a maximum the admin already saved (10) is kept, not replaced by the new default' );
+$GLOBALS['wpel_t']['options'] = array();
+wpel_check( 1 === WPEL_Settings::max_per_reservation(), 'with nothing saved, the maximum per reservation is 1' );
 wpel_reset();
 $s = WPEL_Settings::sanitize( array( 'max_per_reservation' => '1000001', 'rate_limit' => '10' ) );
 wpel_check( 10 === $s['max_per_reservation'] && WPEL_Settings::$rejected, 'settings refuse a maximum above 1,000,000 and keep the old value' );

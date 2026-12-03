@@ -486,7 +486,8 @@ function wpel_reset( array $settings = array() ) {
 	$GLOBALS['wpdb']                    = new WPEL_Test_WPDB();
 	$GLOBALS['wpel_t']['transients']    = array();
 	$GLOBALS['wpel_t']['filters']       = array();
-	$GLOBALS['wpel_t']['options']       = array( 'wpel_settings' => $settings );
+	// The scenarios use a saved site maximum of 10 unless they say otherwise (a fresh install defaults to 1).
+	$GLOBALS['wpel_t']['options']       = array( 'wpel_settings' => array_merge( array( 'max_per_reservation' => 10 ), $settings ) );
 }
 
 foreach ( array( 'util', 'qty', 'input', 'settings', 'access', 'db', 'data', 'reservations' ) as $wpel_f ) {
