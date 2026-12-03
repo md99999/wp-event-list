@@ -2,8 +2,14 @@
 /**
  * Front end: the [event_list] shortcode, the reservation form and its handler.
  *
- *   [event_list]                every open campaign, soonest first
+ *   [event_list]                a summary of every active campaign, soonest
+ *                               first, each with a "View items" button; with
+ *                               only one active campaign, its items directly
  *   [event_list campaign="3"]   just campaign 3 (event="3" is accepted too)
+ *
+ * "View items" links back to the same page with ?wpel_campaign=ID. The id is
+ * validated strictly (digits only, refused rather than coerced) and must name a
+ * campaign that is currently listed; anything else gets a friendly message.
  *
  * The form posts back to the same page. The handler runs on template_redirect,
  * before any output: it checks the nonce, the login setting, a honeypot and a
@@ -22,6 +28,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WPEL_Public {
 
 	const SHORTCODE = 'event_list';
+
+	/** Query argument that opens one campaign's items from the summary list. */
+	const CAMPAIGN_ARG = 'wpel_campaign';
 
 	/** Confirmation tokens: 32 letters and digits, kept for 30 minutes. */
 	const TOKEN_RE  = '/\A[A-Za-z0-9]{32}\z/';
@@ -48,6 +57,11 @@ class WPEL_Public {
 		$id  = get_queried_object_id();
 		$url = $id ? get_permalink( $id ) : '';
 		return $url ? $url : home_url( '/' );
+	}
+
+	/** Link to one campaign's items on this page. */
+	private static function campaign_url( $event_id ) {
+		return add_query_arg( self::CAMPAIGN_ARG, (int) $event_id, self::page_url() );
 	}
 
 	/* ---------------------------------------------------------------------
@@ -249,7 +263,7 @@ class WPEL_Public {
 			$res = $rid ? WPEL_Reservations::get( (int) $rid ) : null;
 			if ( $res ) {
 				$wpel_res  = $res;
-				$wpel_back = self::page_url();
+				$wpel_back = $event_id ? self::page_url() : self::campaign_url( (int) $res->event_id );
 				include WPEL_DIR . 'public/views/confirm.php';
 				echo '</div>';
 				return ob_get_clean();
@@ -265,7 +279,7 @@ class WPEL_Public {
 				$wpel_item   = $item;
 				$wpel_event  = $event;
 				$wpel_state  = self::$state;
-				$wpel_back   = self::page_url();
+				$wpel_back   = $event_id ? self::page_url() : self::campaign_url( (int) $event->id );
 				$wpel_reason = WPEL_Data::closed_reason( $event );
 				$wpel_open   = '' === $wpel_reason;
 				$wpel_limit  = WPEL_Qty::limit( WPEL_Data::remaining( $item ), WPEL_Data::per_max( $event ) );
@@ -276,10 +290,51 @@ class WPEL_Public {
 			}
 		}
 
-		$wpel_events = WPEL_Data::public_events( $event_id );
 		$wpel_page   = self::page_url();
 		$wpel_may    = self::may_reserve();
-		include WPEL_DIR . 'public/views/list.php';
+		$wpel_back   = '';
+		$wpel_notice = '';
+
+		if ( $event_id ) {
+			// The shortcode names one campaign: show its items, as before.
+			$wpel_events = WPEL_Data::public_events( $event_id );
+			include WPEL_DIR . 'public/views/list.php';
+			echo '</div>';
+			return ob_get_clean();
+		}
+
+		$events = WPEL_Data::public_events();
+		$raw    = WPEL_Util::get( self::CAMPAIGN_ARG );
+		if ( '' !== $raw && null !== $raw ) {
+			$pick = WPEL_Util::id( $raw );
+			$hit  = null;
+			foreach ( $events as $ev ) {
+				if ( $pick && (int) $ev->id === $pick ) {
+					$hit = $ev;
+					break;
+				}
+			}
+			if ( $hit ) {
+				$wpel_events = array( $hit );
+				$wpel_back   = count( $events ) > 1 ? $wpel_page : '';
+				include WPEL_DIR . 'public/views/list.php';
+				echo '</div>';
+				return ob_get_clean();
+			}
+			// Unknown, malformed, closed or finished: say so kindly, then list what is on.
+			$wpel_notice = __( 'That event is not available. It may have finished or been closed.', 'wp-event-list' );
+		}
+
+		if ( 1 === count( $events ) && '' === $wpel_notice ) {
+			// Only one campaign: go straight to its items.
+			$wpel_events = $events;
+			include WPEL_DIR . 'public/views/list.php';
+			echo '</div>';
+			return ob_get_clean();
+		}
+
+		$wpel_events = $events;
+		include WPEL_DIR . 'public/views/summary.php';
 		echo '</div>';
 		return ob_get_clean();
 	}

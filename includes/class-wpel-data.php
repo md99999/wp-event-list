@@ -43,13 +43,24 @@ class WPEL_Data {
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $e WHERE id = %d", (int) $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
-	/** Campaigns for the admin list and report filters, newest first, with item totals. */
+	/**
+	 * Campaigns for the admin list and report filters, newest first, with item
+	 * totals. Limited to the current user's own when WPEL_Access says so.
+	 */
 	public static function events() {
 		global $wpdb;
-		$e = WPEL_DB::table( 'events' );
-		$i = WPEL_DB::table( 'items' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- fixed SQL, no input.
-		return $wpdb->get_results( "SELECT e.*, COUNT(i.id) AS item_count, COALESCE(SUM(i.qty_needed),0) AS total_needed, COALESCE(SUM(i.qty_reserved),0) AS total_reserved FROM $e e LEFT JOIN $i i ON i.event_id = e.id GROUP BY e.id ORDER BY e.event_start DESC LIMIT 500" );
+		$e     = WPEL_DB::table( 'events' );
+		$i     = WPEL_DB::table( 'items' );
+		$scope = WPEL_Access::scope();
+		$sql   = "SELECT e.*, COUNT(i.id) AS item_count, COALESCE(SUM(i.qty_needed),0) AS total_needed, COALESCE(SUM(i.qty_reserved),0) AS total_reserved FROM $e e LEFT JOIN $i i ON i.event_id = e.id WHERE ( %d = 0 OR e.owner_id = %d ) GROUP BY e.id ORDER BY e.event_start DESC LIMIT 500";
+		return $wpdb->get_results( $wpdb->prepare( $sql, $scope, $scope ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed SQL with placeholders.
+	}
+
+	/** A campaign the current user may see and change in the admin, or null. */
+	public static function own_event( $id ) {
+		$id = WPEL_Util::id( $id ); // Strict: "2abc", "-2", "2.0" and arrays are refused, not coerced.
+		$ev = $id ? self::event( $id ) : null;
+		return WPEL_Access::can_event( $ev ) ? $ev : null;
 	}
 
 	/**
@@ -149,6 +160,22 @@ class WPEL_Data {
 		global $wpdb;
 		$errors = new WP_Error();
 
+		// Someone else's campaign reads as missing, so its existence is not confirmed.
+		if ( $id && ! self::own_event( $id ) ) {
+			return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
+		}
+		// Owner: the creator, unless an Administrator or Editor picks someone.
+		$owner     = 0;
+		$owner_raw = self::raw( $raw, 'owner_id' );
+		if ( WPEL_Access::can_reassign() && '' !== $owner_raw ) {
+			$owner = WPEL_Access::valid_owner( $owner_raw );
+			if ( ! $owner ) {
+				$errors->add( 'wpel_owner', __( 'Choose an owner from the list.', 'wp-event-list' ) );
+			}
+		} elseif ( ! $id ) {
+			$owner = (int) get_current_user_id();
+		}
+
 		$title = WPEL_Util::text( self::raw( $raw, 'title' ), self::TITLE_MAX );
 		if ( '' === $title ) {
 			$errors->add( 'wpel_title', __( 'Enter the campaign name.', 'wp-event-list' ) );
@@ -203,13 +230,21 @@ class WPEL_Data {
 			'updated_by'          => get_current_user_id(),
 		);
 		$fmt = array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%d' );
+		if ( $owner ) {
+			$data['owner_id'] = $owner;
+			$fmt[]            = '%d';
+		}
 		$t   = WPEL_DB::table( 'events' );
 		// $wpdb formats would turn null into ''; write NULL explicitly after the save.
 		$nulls = array_keys( array_filter( array( 'signup_open' => null === $open, 'signup_close' => null === $close ) ) );
 
 		if ( $id ) {
-			if ( ! self::event( $id ) ) {
+			$before = self::event( $id );
+			if ( ! $before ) {
 				return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
+			}
+			if ( $owner && (int) $before->owner_id !== $owner ) {
+				WPEL_Audit::log( 'event_owner', 'event', $id, 'owner ' . (int) $before->owner_id . ' -> ' . $owner );
 			}
 			if ( false === $wpdb->update( $t, $data, array( 'id' => (int) $id ), $fmt, array( '%d' ) ) ) {
 				return new WP_Error( 'wpel_db', __( 'The campaign could not be saved.', 'wp-event-list' ) );
@@ -236,7 +271,7 @@ class WPEL_Data {
 	/** Delete a campaign and its items. Refused once anyone has reserved for it, so the report keeps its history. */
 	public static function delete_event( $id ) {
 		global $wpdb;
-		$ev = self::event( $id );
+		$ev = self::own_event( $id );
 		if ( ! $ev ) {
 			return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
 		}
@@ -282,7 +317,7 @@ class WPEL_Data {
 		global $wpdb;
 		$errors   = new WP_Error();
 		$event_id = WPEL_Util::id( self::raw( $raw, 'event_id' ) );
-		if ( ! $event_id || ! self::event( $event_id ) ) {
+		if ( ! $event_id || ! self::own_event( $event_id ) ) {
 			return new WP_Error( 'wpel_event', __( 'That campaign no longer exists.', 'wp-event-list' ) );
 		}
 		$name = WPEL_Util::text( self::raw( $raw, 'name' ), self::ITEM_MAX );
@@ -361,7 +396,7 @@ class WPEL_Data {
 	public static function delete_item( $id ) {
 		global $wpdb;
 		$item = self::item( $id );
-		if ( ! $item ) {
+		if ( ! $item || ! self::own_event( (int) $item->event_id ) ) {
 			return new WP_Error( 'wpel_missing', __( 'That item no longer exists.', 'wp-event-list' ) );
 		}
 		$r = WPEL_DB::table( 'reservations' );

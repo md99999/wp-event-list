@@ -4,7 +4,8 @@
 
 | Version | Security fixes |
 | --- | :-: |
-| 1.0.x (latest release) | ✓ |
+| 1.1.x (latest release) | ✓ |
+| 1.0.x | ✗ (please update to 1.1) |
 | Anything older, or an unreleased branch | ✗ |
 
 Only the latest release receives security fixes. Please update before reporting, in case the problem is already fixed.
@@ -59,6 +60,8 @@ This list says what to check. It is not a claim that the code is flawless. Detai
 - **URLs**: image and Event Details links must be https, carry no credentials, quotes, brackets, backslashes or control characters, and are refused if WordPress's URL cleaning would change them. Links open with `rel="noopener noreferrer"`. The server never fetches them.
 - **Dates**: they must match the date picker format exactly, impossible dates are refused, and sign-ups must open before they close.
 - **CSRF and access control**: every state-changing request needs a nonce bound to its action and record, plus a capability check. Admin views are included from a fixed list, so no request value reaches a file path.
+- **Campaign ownership** (optional setting): Authors and Contributors limited to their own campaigns are checked in the data layer on every admin read, save, delete, cancel, report and CSV export. Another owner's campaign reads as missing, whatever id is posted. Only `wpel_manage_all` holders (Administrators and Editors) can change an owner, and only to a user who holds `wpel_manage`. A report that one owner can reach another owner's data is in scope.
+- **Public campaign links**: `?wpel_campaign=` must be digits naming a listed campaign, is never echoed, and anything else gets a friendly message.
 - **Personal data**: the confirmation page is reached by a random one-time token, and no personal data is put in a URL. Form pages send `no-cache` and `Referrer-Policy: no-referrer`. The audit log stores no IP addresses. WordPress privacy export and erase are supported.
 - **CSV export**: it requires POST, a nonce and the `wpel_reports` capability, and cells are neutralised against spreadsheet formula injection.
 - **Bots**: the form has a honeypot, a signed minimum-fill-time stamp, and a per-visitor hourly rate limit keyed by a hash of the IP address or user. There are hooks for a CAPTCHA plugin.

@@ -2,7 +2,8 @@
 /**
  * Campaign list: each open campaign (date, time, place, details) with its numbered items. Every value is escaped here.
  *
- * Variables: $wpel_events (rows), $wpel_page (this page's URL), $wpel_may (may reserve).
+ * Variables: $wpel_events (rows), $wpel_page (this page's URL), $wpel_may (may reserve),
+ * $wpel_back (link back to the summary list, or '' for none).
  *
  * @package WPEventList
  */
@@ -18,6 +19,12 @@ if ( ! $wpel_events ) :
 	<div class="wpel-empty" role="status"><?php echo esc_html( (string) WPEL_Settings::get( 'none_message' ) ); ?></div>
 	<?php
 	return;
+endif;
+
+if ( ! empty( $wpel_back ) ) :
+	?>
+	<p class="wpel-back"><a href="<?php echo esc_url( $wpel_back ); ?>">&larr; <?php esc_html_e( 'All events', 'wp-event-list' ); ?></a></p>
+	<?php
 endif;
 
 foreach ( $wpel_events as $wpel_ev ) :

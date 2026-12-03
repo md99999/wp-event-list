@@ -2,6 +2,24 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-03
+
+### Added
+
+- **Event summary.** With more than one active campaign, `[event_list]` now lists them first: a thumbnail (opens full size), the name, date and time, place, the Event Details link, how many items are still needed, and a **View items** button. The button opens that campaign's items on the same page (`?wpel_campaign=ID`) with an *All events* link back. With only one active campaign, its items show straight away. `[event_list campaign="ID"]` is unchanged.
+- **Campaign owners.** Each campaign belongs to the user who created it (existing campaigns: their creator), shown in a new *Owner* column. Administrators and Editors can reassign it from the campaign screen.
+- **Own campaigns only** setting, off by default: *Restrict Authors and Contributors to their own campaigns*. When on, they see and change only the campaigns they own, with their items, reservations and CSV export. Administrators and Editors always see everything (new capability `wpel_manage_all`).
+
+### Security
+
+- Ownership is enforced in the data layer on every admin read, save, delete, cancel, report and CSV export, not only in the menus. Another owner's campaign reads as missing. Tampered ids (`2abc`, `-2`, `2.0`, arrays, ids of someone else's campaign, an item save naming another campaign) are refused. New unit tests (`tools/tests/access-test.php`) and live tests cover these.
+- Owners can be set only by `wpel_manage_all` holders, and only to a user who holds `wpel_manage`; anything else is refused. An `owner_id` posted by an Author or Contributor is ignored. Owner changes and the setting's on/off are audited.
+- `?wpel_campaign=` is validated strictly (digits only, must be a listed campaign) and never echoed; anything else gets a friendly message.
+
+### Changed
+
+- Database schema version 3 adds `owner_id` (indexed) to the campaigns table.
+
 ## [1.0.0] - 2026-12-03
 
 First release.
@@ -42,4 +60,5 @@ First release.
 - Direct-access guards and `.htaccess` deny rules.
 - See [SECURITY.md](SECURITY.md).
 
+[1.1.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.1.0
 [1.0.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.0.0
