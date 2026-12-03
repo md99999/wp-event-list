@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -54,7 +54,7 @@ Please report security problems privately. Email sysop@maddogproductions.online,
 
 == Installation ==
 
-1. Go to Plugins > Add New > Upload Plugin, choose wp-event-list-1.2.0.zip, and press Install Now. The plugin folder must be named exactly `wp-event-list`.
+1. Go to Plugins > Add New > Upload Plugin, choose wp-event-list-1.2.1.zip, and press Install Now. The plugin folder must be named exactly `wp-event-list`.
 2. Activate WP Event List. This creates an "Event List" page.
 3. Open Event List > Settings. Read the disclaimer, check Installation health, and choose your options.
 4. Open Event List > Campaigns & Items and press Add Campaign. Enter the date, time and place, save, then add the items.
@@ -86,6 +86,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.2.1 =
+* The Event List page uses the theme's full-width / no-sidebar layout when it has one; choose another in Settings.
+
 = 1.2.0 =
 * Duplicate a campaign with its items and counts reset.
 * Archive, restore, and (Administrators) permanently delete campaigns with their reservations.
@@ -103,6 +106,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.2.1 =
+Full-width Event List page where the theme supports it.
 
 = 1.2.0 =
 Adds duplicate, archive, permanent delete and drag-and-drop item order.

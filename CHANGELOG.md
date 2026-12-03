@@ -2,6 +2,17 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-03
+
+### Changed
+
+- **Full-width Event List page.** When the theme offers a full-width or no-sidebar page layout (for example Colibri's "Full Width Page"), the Event List page uses it: on creation, and on *Check / repair* while the page still has the theme's default layout. A layout an administrator chose is never replaced. *Settings > Event List page* has a new **Page layout** list showing the theme's layouts, with the full-width one marked "recommended", and says so when the theme has none. Blank-canvas layouts (no header or menu) are never picked automatically.
+- The list takes the full width of the content area; the plugin's CSS sets no maximum width.
+
+### Security
+
+- Only a layout the active theme offers (or the theme default) is accepted; any other value, such as a path, is refused. Changing it needs `manage_options` and the page-setup nonce, and is audited. New `tools/tests/pages-test.php` (20 checks).
+
 ## [1.2.0] - 2026-12-03
 
 ### Added
@@ -84,6 +95,7 @@ First release.
 - Direct-access guards and `.htaccess` deny rules.
 - See [SECURITY.md](SECURITY.md).
 
+[1.2.1]: https://github.com/md99999/wp-event-list/releases/tag/v1.2.1
 [1.2.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.2.0
 [1.1.1]: https://github.com/md99999/wp-event-list/releases/tag/v1.1.1
 [1.1.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.1.0

@@ -1,5 +1,5 @@
 /* WP Event List front end. Inherits the theme's fonts and colours. */
-.wpel { margin: 0 0 24px; }
+.wpel { margin: 0 0 24px; width: 100%; max-width: none; box-sizing: border-box; }
 .wpel .wpel-event { margin: 0 0 32px; }
 .wpel .wpel-event-title { margin: 2px 0 4px; }
 .wpel .wpel-when, .wpel .wpel-close { margin: 0 0 8px; opacity: .85; }

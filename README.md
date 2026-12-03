@@ -16,7 +16,7 @@ The plugin stores the names, email addresses and phone numbers people enter. You
 
 - **Campaigns** are the events themselves, such as *Angel Tree* or *Covered Dish Supper*. Each has a name, a date and time, a **place**, a description, an optional https **image** (for example the brochure or flyer, opening full size when clicked), an optional https **Event Details** link to a page or PDF (opens in a new tab), optional **Sign-ups open** and **Sign-ups close** times in the site time zone, an optional *Maximum per reservation*, an Open / Closed status, and its own list of items. Several campaigns can run at once.
 - **Sign-up window**: before *Sign-ups open* the campaign is listed with "Sign-ups open <date>" instead of its items, and from *Sign-ups close* (or, when that is blank, from the event date and time) it shows "Sign-ups for this campaign are closed" instead of its items. A fully reserved campaign shows the all-reserved message. A campaign leaves the list once both its event date and time and its sign-ups close time have passed; with nothing listed the page says *"There are no active events at this time."* (editable in Settings). The server refuses a reservation outside the window, both before writing and inside the atomic database update, so a form loaded earlier cannot slip through.
-- **Event List page**: activation creates a page titled *Event List* holding `[event_list]`. *Event List > Settings* shows it with View and Edit links, and a button re-creates it if it was deleted. An existing page's content is never changed.
+- **Event List page**: activation creates a page titled *Event List* holding `[event_list]`. *Event List > Settings* shows it with View and Edit links, and a button re-creates it if it was deleted. An existing page's content is never changed. **Layout:** if the theme has a full-width or no-sidebar page template, the page uses it (unless you already chose another); *Settings > Page layout* lists the theme's layouts so you can change it. Sidebars belong to the theme: if yours has no such template, look in *Appearance > Customize* for a page layout or sidebar setting, or use your page builder's full-width option.
 - **Items** have a name, description, optional https thumbnail image URL, quantity needed (1 to 1,000,000) and display order. Reorder them by dragging a row by its handle, or with the up and down buttons, then *Save order* (one request).
 - **Duplicate** (new in 1.2): copies a campaign and its items as a new Closed campaign with every reserved count at 0, no reservations and cleared sign-up times, then opens it so you can set the new date.
 - **Archive, restore and delete permanently** (new in 1.2): archiving hides a campaign from the public page and moves it to the *Archived* view while keeping its reservations in the report; restoring brings it back as Closed. An Administrator can delete an archived campaign permanently: the screen offers a CSV of its reservations first, then needs a tick and the typed word `DELETE`, and removes the campaign, its items and its reservations in one transaction. Good practice: archive campaigns when they are over, and delete them once you no longer need the sign-up details, so personal data is not kept longer than necessary.
@@ -52,7 +52,7 @@ There is no build step; the zip just has to hold one folder named `wp-event-list
 
 ```bash
 # With git (packs the last commit; .gitattributes leaves out tools/ and dot-files)
-git archive --format=zip --prefix=wp-event-list/ -o ../wp-event-list-1.2.0.zip HEAD
+git archive --format=zip --prefix=wp-event-list/ -o ../wp-event-list-1.2.1.zip HEAD
 
 # With PHP only (packs the working tree; refuses to build if files and the health-check manifest disagree)
 php tools/build-zip.php
@@ -151,6 +151,7 @@ php tools/tests/reserve-test.php    # reserve/cancel end to end, races, tampered
 php tools/tests/input-test.php      # names, emails, phones, XSS, lengths, image and Event Details URLs, CSV
 php tools/tests/access-test.php     # campaign owners, own-campaigns-only, tampered ids
 php tools/tests/lifecycle-test.php  # duplicate, archive, permanent delete, item reordering
+php tools/tests/pages-test.php      # Event List page layout (full width), tampered template values
 php tools/tests/structure-test.php  # guards, .htaccess, manifest, escaping, SQL, superglobals
 ```
 

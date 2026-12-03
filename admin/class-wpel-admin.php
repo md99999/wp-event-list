@@ -343,7 +343,14 @@ class WPEL_Admin {
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
 		} else {
-			WPEL_Util::notice( __( 'The Event List page is in place. Its content was not changed if it already existed.', 'wp-event-list' ) );
+			$raw    = self::posted();
+			$choice = isset( $raw['page_template'] ) && is_string( $raw['page_template'] ) ? wp_unslash( $raw['page_template'] ) : null;
+			$tpl    = null === $choice ? true : WPEL_Pages::apply_template( (int) $result, $choice );
+			if ( is_wp_error( $tpl ) ) {
+				self::notice_error( $tpl );
+			} else {
+				WPEL_Util::notice( __( 'The Event List page is in place and its layout is set. Its content was not changed if it already existed.', 'wp-event-list' ) );
+			}
 		}
 		wp_safe_redirect( self::url( 'wpel-settings' ) . '#wpel-page' );
 		exit;
