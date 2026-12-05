@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.3.2
+Stable tag: 1.4.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -87,6 +87,10 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.4.0 =
+* The items view drops the Sign up to Attend button when there are items to sign up for; attending is the tickbox on the item form, with a small link for people only attending.
+* Number of people attending is always shown on the item form, as a drop-down up to the campaign's limit (10 by default).
+
 = 1.3.2 =
 * The item button on the public list now reads "Sign Up" instead of "Reserve".
 * "I'm also attending this event" on the item sign-up form, with number of people; item and attendance are saved together.
@@ -121,6 +125,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+Attending is signed up for on the item form; the items view no longer shows a separate Sign up to Attend button.
 
 = 1.3.2 =
 The public item button is relabelled "Sign Up", and people bringing an item can sign up to attend on the same form.

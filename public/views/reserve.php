@@ -106,11 +106,20 @@ $wpel_req_p  = (bool) WPEL_Settings::get( 'require_phone' );
 					</p>
 					<p class="wpel-field wpel-party">
 						<label for="wpel-party"><?php esc_html_e( 'Number of people attending', 'wp-event-list' ); ?></label>
-						<input type="number" id="wpel-party" name="wpel_party" min="1" max="<?php echo esc_attr( $wpel_cap ); ?>" step="1" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="<?php echo esc_attr( $wpel_val( 'party', '1' ) ); ?>">
+						<?php if ( $wpel_cap <= 50 ) : ?>
+							<?php $wpel_psel = (int) $wpel_val( 'party', '1' ); ?>
+							<select id="wpel-party" name="wpel_party">
+								<?php for ( $wpel_n = 1; $wpel_n <= $wpel_cap; $wpel_n++ ) : ?>
+									<option value="<?php echo esc_attr( $wpel_n ); ?>" <?php selected( $wpel_psel, $wpel_n ); ?>><?php echo esc_html( number_format_i18n( $wpel_n ) ); ?></option>
+								<?php endfor; ?>
+							</select>
+						<?php else : ?>
+							<input type="number" id="wpel-party" name="wpel_party" min="1" max="<?php echo esc_attr( $wpel_cap ); ?>" step="1" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="<?php echo esc_attr( $wpel_val( 'party', '1' ) ); ?>">
+						<?php endif; ?>
 						<span class="description">
 							<?php
 							/* translators: %s: largest number of people allowed */
-							echo esc_html( sprintf( __( 'Including yourself. From 1 to %s. Used only when the box above is ticked.', 'wp-event-list' ), number_format_i18n( $wpel_cap ) ) );
+							echo esc_html( sprintf( __( 'Including yourself, up to %s. Counted only when the box above is ticked.', 'wp-event-list' ), number_format_i18n( $wpel_cap ) ) );
 							?>
 						</span>
 					</p>

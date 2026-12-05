@@ -2,6 +2,18 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-05
+
+### Changed
+
+- **Sign up to Attend button removed from a campaign's items view** when there are items to sign up for: attending is now the *I'm also attending this event* box on the item Sign Up form. A short line under the event details says so, with a small *Only attending, not bringing anything?* link that still opens the attend-only form, so people who are not bringing an item can still sign up.
+- The button still shows where it is the only way to attend: attend-only campaigns (no items) and campaigns whose items are all taken. The summary cards keep their **Sign up to Attend** button.
+- **Number of people attending** on the item form is always visible next to the box (no longer hidden until it is ticked) and is a drop-down from 1 to the campaign's *Most people per sign-up* (10 by default). Campaigns set above 50 keep a number field.
+
+### Security
+
+- No change to the server side: the number of people is still parsed with the hardened quantity parser, read only when the box is ticked, capped at the campaign's limit and re-checked by the conditional insert, whatever the drop-down offered. Output is escaped throughout.
+
 ## [1.3.2] - 2026-12-05
 
 ### Added
