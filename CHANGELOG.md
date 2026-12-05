@@ -2,6 +2,20 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-05
+
+### Added
+
+- **User guide** (`USER.md`): a plain-language guide for organisers, staff and volunteers. It covers first setup, a ten-minute quick start, campaigns, items, Sign up to Attend, showing the list on the site, what visitors see, the Reservations and Attendees reports, the check-in sheet, duplicating, archiving and deleting, every setting, roles, privacy duties, good security habits for staff, and troubleshooting.
+
+### Changed
+
+- `USER.md` is listed in the installation health check's file manifest, so it ships in release zips without being reported as unexpected. Like the other `.md` files, the plugin's `.htaccess` (and the nginx rules in README.md) refuse to serve it over the web.
+
+### Security
+
+- No code, database or permission changes. The guide adds staff-facing advice on handling CSV exports and printed check-in sheets, account hygiene and reporting vulnerabilities privately.
+
 ## [1.4.0] - 2026-12-05
 
 ### Changed
