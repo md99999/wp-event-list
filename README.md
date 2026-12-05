@@ -2,7 +2,7 @@
 
 A WordPress plugin for event sign-up lists, like an Angel Tree or a covered dish supper. Staff set up each campaign (the event itself: name, date and time, place) and list the items it needs and how many of each; visitors reserve what they will bring with their name and contact details, and the list counts down until everything is accounted for.
 
-**New to the plugin?** The [User Guide](USER.md) explains every screen in plain language for organisers, staff and volunteers.
+**New to the plugin?** The [User Guide](USER.md) explains every screen in plain language for organisers, staff and volunteers. It is also built into WordPress at *Event List > User Guide*.
 
 ## Disclaimer: install and run at your own risk
 
@@ -31,6 +31,7 @@ The plugin stores the names, email addresses and phone numbers people enter. You
 - **Sign Up form** (an item): the item, a quantity (1 up to what is left, and never more than the maximum per reservation), **Name**, **Email** and **Phone**, a **consent** box and **Submit**. On campaigns with Sign up to Attend turned on it also has an **I'm also attending this event** box and **Number of people attending** (a drop-down up to the campaign's limit, always shown); the item and the attendance are saved together, or neither is, and the confirmation shows both codes. The consent box reads *"I agree to submit this information so the organisers can contact me about this reservation. I have read and agreed to the privacy policy."*, with *privacy policy* linked to the site's Privacy Policy page (*Settings > Privacy*) when one is published. After submitting, a **confirmation** page shows the campaign, item, quantity and a confirmation code.
 - **Settings** (*Event List > Settings*, administrators only): require login (Subscriber or higher) to reserve, or not; require email and/or phone; own campaigns only for Authors and Contributors; the site-wide maximum per reservation (1 to 1,000,000; 1 on a new install); reservations per visitor per hour; the all-reserved and no-active-events messages; delete data on uninstall. Also the Event List page and every campaign's shortcode. Includes the disclaimer, an **Installation health** check and recent activity.
 - **Reservations Report**: filter by campaign, status or a search, see totals, **cancel** a reservation (its quantity becomes available again) and **download CSV**.
+- **User Guide** (*Event List > User Guide*, new in 1.4.2): the plain-language guide in `USER.md`, shown inside WordPress for everyone who manages campaigns. Rendered by a small Markdown converter that escapes all text first and allows only in-page and https links, then filtered through `wp_kses()`.
 - **Privacy tools**: reservations and attendance sign-ups appear in *Tools > Export Personal Data* and *Erase Personal Data* (looked up by email), and a suggested paragraph is added to the privacy policy guide.
 
 ## Privacy and cookie policy
@@ -168,6 +169,7 @@ php tools/tests/lifecycle-test.php  # duplicate, archive, permanent delete, item
 php tools/tests/attend-test.php     # Sign up to Attend: switch, party limit, form-kind stamps, race, cancel, owners
 php tools/tests/media-test.php      # Browse Media Library buttons: who sees them, fixed fields, escaping, script rules
 php tools/tests/pages-test.php      # Event List page layout (full width), tampered template values
+php tools/tests/guide-test.php      # User Guide page: Markdown rendering, hostile input, file loading
 php tools/tests/structure-test.php  # guards, .htaccess, manifest, escaping, SQL, superglobals
 ```
 

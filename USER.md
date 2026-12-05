@@ -2,7 +2,9 @@
 
 This guide is for the people who run events with WP Event List: organisers, office staff and volunteers who set up campaigns, watch the sign-ups come in and check people in on the day. It explains each screen in plain language. It does not need any technical knowledge.
 
-Site administrators who install, secure or update the plugin should also read [README.md](README.md) (installation, security, roles in detail, nginx rules) and [SECURITY.md](SECURITY.md).
+You can read this guide inside WordPress at any time: go to **Event List > User Guide** in the dashboard, or press **User Guide** at the top of **Event List > Settings**.
+
+Site administrators who install, secure or update the plugin should also read [README.md](README.md) in the plugin folder (installation, security, roles in detail, nginx rules) and [SECURITY.md](SECURITY.md).
 
 > **Disclaimer.** You install and run this plugin entirely at your own risk. The author accepts no responsibility or liability for any loss, damage or compromise that results from using it. It is provided as is, without warranty of any kind, under the GNU General Public License v3 or later. See *README.md* for the full disclaimer.
 
@@ -88,6 +90,7 @@ The plugin adds an **Event List** menu to the left-hand side of the WordPress da
 | **Attendees Report** | See, search, cancel and export attendance sign-ups. | Same as above |
 | **Check-in Sheet** | Print a list of everyone expected at one event. | Same as above |
 | **Settings** | Site-wide options, the Event List page, health check and recent activity. | Administrators only |
+| **User Guide** | This guide. | Everyone who manages events |
 
 [Section 16](#16-who-can-do-what) explains which WordPress roles can use each screen.
 
@@ -360,46 +363,46 @@ The plugin was written with security in mind, but the people using it matter jus
 
 ## 19. Troubleshooting and common questions
 
-**My campaign does not appear on the website.**
+### My campaign does not appear on the website.
 Check that its **Status** is **Open** and that its date and time (or *Sign-ups close*) has not passed. Also check you are looking at the right page: the Event List page, or a page with the right shortcode.
 
-**The list says "Sign-ups open..." but I want them open now.**
+### The list says "Sign-ups open..." but I want them open now.
 Clear the **Sign-ups open** field on the campaign and save.
 
-**The list says sign-ups are closed, but the event has not happened yet.**
+### The list says sign-ups are closed, but the event has not happened yet.
 The **Sign-ups close** time has passed. Move it later (at or before the event time) or clear it, and save.
 
-**The times are an hour (or more) out.**
+### The times are an hour (or more) out.
 Check the time zone under **WordPress Settings > General**. All plugin times use it.
 
-**I cannot save a campaign: it complains about the times.**
+### I cannot save a campaign: it complains about the times.
 *Sign-ups open* must be before *Sign-ups close* and before the event; *Sign-ups close* must be at or before the event. Adjust them and save again; what you typed is kept.
 
-**I cannot lower an item's quantity.**
+### I cannot lower an item's quantity.
 It can never go below what people have already signed up for. Cancel reservations in the report first if you need to.
 
-**I cannot delete an item or a campaign.**
+### I cannot delete an item or a campaign.
 Something has been signed up for. Cancel the item's reservations first, or archive the campaign; an Administrator can then delete it permanently from the Archived view.
 
-**Someone wants to change their sign-up.**
+### Someone wants to change their sign-up.
 Find it in the report (search for their name or confirmation code), press **Cancel**, and ask them to sign up again.
 
-**A visitor says the form keeps refusing them.**
+### A visitor says the form keeps refusing them.
 Ask them to reload the page and try again, not too quickly (the form refuses submissions sent within a few seconds of opening, which is a bot check) and not after leaving the page open for a day. If many people on the same Wi-Fi are signing up, the **Reservations per visitor per hour** limit may have been reached; an administrator can raise it in Settings.
 
-**There is no Browse Media Library button.**
+### There is no Browse Media Library button.
 Your role cannot upload files. Paste the image's `https://` address instead, or ask an Editor or Administrator.
 
-**The Event List page has a sidebar and the table is cramped.**
+### The Event List page has a sidebar and the table is cramped.
 Choose a full-width layout under **Settings > Event List page > Page layout**, or look in **Appearance > Customize** for your theme's page layout settings.
 
-**I deleted the Event List page by mistake.**
+### I deleted the Event List page by mistake.
 Press **Create the Event List page** in Settings. Your campaigns and sign-ups are not affected; they are stored separately.
 
-**Will deactivating or updating the plugin lose my data?**
+### Will deactivating or updating the plugin lose my data?
 No. Data is only deleted if an administrator turned on **Delete data** in Settings *and* then deletes the plugin. Always keep a backup before updating.
 
-**Does the plugin email people?**
+### Does the plugin email people?
 No. Visitors see their confirmation code on screen. You can contact them using the details in the report or the CSV.
 
 ## 20. Reporting a problem
@@ -409,4 +412,4 @@ No. Visitors see their confirmation code on screen. You can contact them using t
 
 ---
 
-*WP Event List 1.4.1. Licensed under the GNU General Public License v3 or later. See [LICENSE](LICENSE).*
+*WP Event List 1.4.2. Licensed under the GNU General Public License v3 or later. See [LICENSE](LICENSE).*

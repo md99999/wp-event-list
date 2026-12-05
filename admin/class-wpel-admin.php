@@ -24,6 +24,7 @@ class WPEL_Admin {
 			'wpel-attendees'    => array( __( 'Attendees Report', 'wp-event-list' ), WPEL_DB::CAP_REPORTS, 'attendees.php' ),
 			'wpel-checkin'      => array( __( 'Check-in Sheet', 'wp-event-list' ), WPEL_DB::CAP_REPORTS, 'checkin.php' ),
 			'wpel-settings'     => array( __( 'Settings', 'wp-event-list' ), 'manage_options', 'settings.php' ),
+			'wpel-guide'        => array( __( 'User Guide', 'wp-event-list' ), WPEL_DB::CAP, 'guide.php' ),
 		);
 	}
 

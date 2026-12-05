@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -87,6 +87,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.4.2 =
+* New Event List > User Guide page shows the user guide inside WordPress, with a User Guide button on the Settings screen.
+
 = 1.4.1 =
 * New USER.md: a plain-language user guide for organisers and staff, from first setup to check-in and clean-up.
 
@@ -128,6 +131,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.4.2 =
+Adds a User Guide page to the Event List menu. No database changes.
 
 = 1.4.1 =
 Adds a user guide (USER.md). No code or database changes.
