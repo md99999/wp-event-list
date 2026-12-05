@@ -89,6 +89,7 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 = 1.3.2 =
 * The item button on the public list now reads "Sign Up" instead of "Reserve".
+* "I'm also attending this event" on the item sign-up form, with number of people; item and attendance are saved together.
 
 = 1.3.1 =
 * "Browse Media Library" buttons next to the campaign image, Event Details and item image fields.
@@ -121,7 +122,7 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 == Upgrade Notice ==
 
 = 1.3.2 =
-The public item button is relabelled "Sign Up".
+The public item button is relabelled "Sign Up", and people bringing an item can sign up to attend on the same form.
 
 = 1.3.1 =
 Pick images and PDFs from the Media Library instead of pasting their addresses.

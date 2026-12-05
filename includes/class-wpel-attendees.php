@@ -82,10 +82,47 @@ class WPEL_Attendees {
 			return new WP_Error( 'wpel_closed', $reason );
 		}
 
+		$code = WPEL_Util::random_code( 10 );
+		$rows = self::insert_row( $event_id, $party, $person, $code );
+		if ( false === $rows ) {
+			return new WP_Error( 'wpel_db', __( 'Your sign-up could not be saved. Please try again.', 'wp-event-list' ) );
+		}
+		if ( 1 !== (int) $rows ) {
+			// The campaign changed between the check above and the insert.
+			$reason = self::closed_reason( WPEL_Data::event( $event_id ) );
+			return new WP_Error( 'wpel_closed', '' !== $reason ? $reason : __( 'The event changed while you were filling in the form. Please check the number of people and try again.', 'wp-event-list' ) );
+		}
+		$id = (int) $wpdb->insert_id;
+		WPEL_Audit::log( 'attend', 'attendee', $id, 'event ' . $event_id . ' x' . $party );
+		return array(
+			'id'           => $id,
+			'confirmation' => $code,
+		);
+	}
+
+	/**
+	 * The one conditional INSERT ... SELECT behind every attendance sign-up.
+	 * The SELECT reads the campaign row with every condition (open, Sign up to
+	 * Attend on, party within the limit, inside the sign-up window), so a
+	 * campaign changed a moment earlier inserts 0 rows. Also called inside the
+	 * item reservation's transaction for "I'm also attending" (1.3.2).
+	 *
+	 * @param int    $event_id Campaign id.
+	 * @param int    $party    Number of people; anything below 1 inserts nothing.
+	 * @param array  $person   name, email, phone (already validated by WPEL_Input).
+	 * @param string $code     Confirmation code.
+	 * @return int|false Rows inserted (0 or 1), or false on a database error.
+	 */
+	public static function insert_row( $event_id, $party, array $person, $code ) {
+		global $wpdb;
+		$event_id = (int) $event_id;
+		$party    = (int) $party;
+		if ( $event_id < 1 || $party < 1 || $party > self::PARTY_CAP ) {
+			return 0;
+		}
 		$a    = WPEL_DB::table( 'attendees' );
 		$e    = WPEL_DB::table( 'events' );
 		$now  = WPEL_Util::now();
-		$code = WPEL_Util::random_code( 10 );
 		$user = is_user_logged_in() ? (int) get_current_user_id() : 0;
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from the whitelist.
@@ -104,7 +141,7 @@ class WPEL_Attendees {
 				(string) $person['email'],
 				(string) $person['phone'],
 				$user,
-				$code,
+				(string) $code,
 				$now,
 				$now,
 				$event_id,
@@ -114,20 +151,7 @@ class WPEL_Attendees {
 			)
 		);
 		// phpcs:enable
-		if ( false === $rows ) {
-			return new WP_Error( 'wpel_db', __( 'Your sign-up could not be saved. Please try again.', 'wp-event-list' ) );
-		}
-		if ( 1 !== (int) $rows ) {
-			// The campaign changed between the check above and the insert.
-			$reason = self::closed_reason( WPEL_Data::event( $event_id ) );
-			return new WP_Error( 'wpel_closed', '' !== $reason ? $reason : __( 'The event changed while you were filling in the form. Please check the number of people and try again.', 'wp-event-list' ) );
-		}
-		$id = (int) $wpdb->insert_id;
-		WPEL_Audit::log( 'attend', 'attendee', $id, 'event ' . $event_id . ' x' . $party );
-		return array(
-			'id'           => $id,
-			'confirmation' => $code,
-		);
+		return false === $rows ? false : (int) $rows;
 	}
 
 	public static function get( $id ) {
