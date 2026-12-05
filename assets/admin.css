@@ -61,3 +61,20 @@
 
 /* Item form: keep its heading clear of the admin toolbar when the page jumps to it. */
 #wpel-item-form { scroll-margin-top: 48px; }
+
+/* User Guide (Event List > User Guide). */
+.wpel-guide { max-width: 960px; background: #fff; border: 1px solid #dcdcde; border-radius: 4px; padding: 8px 28px 24px; margin-top: 12px; font-size: 14px; line-height: 1.6; }
+.wpel-guide h1, .wpel-guide h2, .wpel-guide h3, .wpel-guide h4 { scroll-margin-top: 48px; }
+.wpel-guide h2 { margin-top: 2em; padding-top: .5em; border-top: 1px solid #f0f0f1; }
+.wpel-guide h1 + p, .wpel-guide hr + h2 { border-top: 0; }
+.wpel-guide ul, .wpel-guide ol { margin-left: 1.6em; }
+.wpel-guide ul { list-style: disc; }
+.wpel-guide ul ul { list-style: circle; }
+.wpel-guide li { margin-bottom: .3em; }
+.wpel-guide blockquote { margin: 1em 0; padding: 4px 16px; background: #f6f7f7; border-left: 4px solid #2271b1; }
+.wpel-guide code { font-size: 13px; }
+.wpel-guide pre { background: #f6f7f7; padding: 12px; overflow-x: auto; }
+.wpel-guide .wpel-guide-table { overflow-x: auto; margin: 1em 0; }
+.wpel-guide table.widefat th { font-weight: 600; }
+.wpel-guide table.widefat .wpel-c { text-align: center; }
+.wpel-guide hr { border: 0; border-top: 1px solid #dcdcde; margin: 1.5em 0; }

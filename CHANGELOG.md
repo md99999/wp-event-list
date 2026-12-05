@@ -2,6 +2,20 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.4.2] - 2026-12-05
+
+### Added
+
+- **User Guide page** (*Event List > User Guide*): shows `USER.md` inside WordPress, styled like the rest of the admin, with a working table of contents. Available to everyone who manages campaigns (`wpel_manage`), so organisers who cannot open Settings can still read it. *Event List > Settings* has a **User Guide** button next to its title.
+- The troubleshooting questions in `USER.md` are now headings, so each one can be linked to.
+
+### Security
+
+- The guide is read from a fixed path only (`USER.md` in the plugin folder); no request value reaches it. Symlinks, files over 256 KB, over-long lines and invalid UTF-8 are refused, and control characters are removed.
+- The new `WPEL_Guide` Markdown renderer escapes every piece of text **before** adding its own tags, so raw HTML in the file is shown as text, never run. Links are kept only for in-page `#anchors` and strict `https://` URLs (new tab, `rel="noopener noreferrer"`); `javascript:`, `data:`, `http:`, protocol-relative, credential-bearing and relative file links are shown as plain text. Heading ids are ASCII slugs only.
+- The view then filters the output again through `wp_kses()` with a short tag allow-list and `https` as the only protocol. The page checks `wpel_manage` through the existing view whitelist; it reads only and has no form.
+- New `tools/tests/guide-test.php` (155 checks): the real guide's structure and table of contents, 26 hostile inputs (script tags, event handlers, `javascript:`/`data:`/encoded links, attribute and anchor breakouts, look-alike characters), and file-loading refusals.
+
 ## [1.4.1] - 2026-12-05
 
 ### Added

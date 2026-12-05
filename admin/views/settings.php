@@ -11,7 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $wpel_s = WPEL_Settings::all();
 ?>
-<h1><?php esc_html_e( 'Event List - Settings', 'wp-event-list' ); ?></h1>
+<h1 class="wp-heading-inline"><?php esc_html_e( 'Event List - Settings', 'wp-event-list' ); ?></h1>
+<a href="<?php echo esc_url( WPEL_Admin::url( 'wpel-guide' ) ); ?>" class="page-title-action"><?php esc_html_e( 'User Guide', 'wp-event-list' ); ?></a>
+<hr class="wp-header-end">
 
 <div class="wpel-disclaimer">
 	<h2><?php esc_html_e( 'Disclaimer', 'wp-event-list' ); ?></h2>
