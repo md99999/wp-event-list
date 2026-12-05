@@ -129,10 +129,10 @@ foreach ( $wpel_events as $wpel_ev ) :
 									<button type="button" class="wpel-btn" disabled aria-disabled="true"><?php esc_html_e( 'All Reserved', 'wp-event-list' ); ?></button>
 								<?php elseif ( $wpel_may ) : ?>
 									<a class="wpel-btn wpel-btn-primary" href="<?php echo esc_url( add_query_arg( 'wpel_item', (int) $wpel_it->id, $wpel_page ) . '#wpel-reserve' ); ?>">
-										<?php esc_html_e( 'Reserve', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php echo esc_html( $wpel_it->name ); ?></span>
+										<?php esc_html_e( 'Sign Up', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php echo esc_html( $wpel_it->name ); ?></span>
 									</a>
 								<?php else : ?>
-									<button type="button" class="wpel-btn" disabled aria-disabled="true"><?php esc_html_e( 'Reserve', 'wp-event-list' ); ?></button>
+									<button type="button" class="wpel-btn" disabled aria-disabled="true"><?php esc_html_e( 'Sign Up', 'wp-event-list' ); ?></button>
 								<?php endif; ?>
 							</td>
 						</tr>

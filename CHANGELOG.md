@@ -2,6 +2,12 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.3.2] - 2026-12-05
+
+### Changed
+
+- The item button on the public list (and its disabled state when sign-ups are closed) now reads **Sign Up** instead of **Reserve**. Only the visible label changed: the form action, URL anchor (`#wpel-reserve`), nonce and server-side checks are the same, and the label stays escaped with `esc_html_e()`. *All Reserved* on fully reserved items is unchanged.
+
 ## [1.3.1] - 2026-12-03
 
 ### Added
