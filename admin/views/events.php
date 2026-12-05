@@ -329,8 +329,9 @@ $wpel_i         = array(
 <?php endif; ?>
 
 <?php
-// After an item save the page opens at this form; focus its first field. Compared to a constant only.
-$wpel_jump = 'item' === WPEL_Util::get( 'jump' );
+// After an item save, or when an item is opened to edit, the page opens at this
+// form; focus its first field. Compared to a constant / a validated item only.
+$wpel_jump = 'item' === WPEL_Util::get( 'jump' ) || null !== $wpel_item;
 ?>
 <h3 id="wpel-item-form"><?php echo esc_html( $wpel_item ? __( 'Edit item', 'wp-event-list' ) : __( 'Add an item', 'wp-event-list' ) ); ?></h3>
 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="wpel-section">

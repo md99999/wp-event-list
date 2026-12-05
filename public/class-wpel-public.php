@@ -126,10 +126,12 @@ class WPEL_Public {
 		$item_id = WPEL_Util::id( WPEL_Util::post( 'wpel_item' ) );
 		$errors  = array();
 		$values  = array(
-			'qty'   => '',
-			'name'  => '',
-			'email' => '',
-			'phone' => '',
+			'qty'         => '',
+			'name'        => '',
+			'email'       => '',
+			'phone'       => '',
+			'also_attend' => '',
+			'party'       => '',
 		);
 		$fail    = function ( array $errs ) use ( &$item_id, &$values ) {
 			self::$state = array( $item_id, $errs, $values );
@@ -185,11 +187,35 @@ class WPEL_Public {
 		$qty_raw                 = WPEL_Util::post( 'wpel_qty' );
 		$check                   = WPEL_Qty::check_reserve( $qty_raw, WPEL_Data::remaining( $item ), WPEL_Data::per_max( $event ) );
 
+		// "I'm also attending" (1.3.2). Only the exact string "1" ticks it; the
+		// number of people is read only when it is ticked, with the same hardened
+		// parser as Sign up to Attend, and only if the campaign offers attending.
+		$also  = WPEL_Input::consent( WPEL_Util::post( 'wpel_also_attend' ) );
+		$party = 0;
+		$pcheck = null;
+		if ( $also ) {
+			$a_reason = WPEL_Attendees::closed_reason( $event );
+			if ( '' !== $a_reason ) {
+				$errors[] = $a_reason;
+			} else {
+				$cap    = WPEL_Attendees::party_max( $event );
+				$pcheck = WPEL_Qty::check_reserve( WPEL_Util::post( 'wpel_party' ), $cap, $cap );
+				if ( WPEL_Qty::OK === $pcheck['error'] ) {
+					$party = (int) $pcheck['qty'];
+				} else {
+					/* translators: %s: largest number of people allowed */
+					$errors[] = sprintf( __( 'Number of people attending must be a whole number from 1 to %s.', 'wp-event-list' ), number_format_i18n( $cap ) );
+				}
+			}
+		}
+
 		$values = array(
-			'qty'   => $check['qty'] ? (string) $check['qty'] : '',
-			'name'  => $name,
-			'email' => $email,
-			'phone' => $phone,
+			'qty'         => $check['qty'] ? (string) $check['qty'] : '',
+			'name'        => $name,
+			'email'       => $email,
+			'phone'       => $phone,
+			'also_attend' => $also ? '1' : '',
+			'party'       => ( $pcheck && $pcheck['qty'] ) ? (string) $pcheck['qty'] : '',
 		);
 
 		$labels = array(
@@ -226,7 +252,8 @@ class WPEL_Public {
 				'name'  => $name,
 				'email' => $email,
 				'phone' => $phone,
-			)
+			),
+			$party
 		);
 		if ( is_wp_error( $result ) ) {
 			$values['qty'] = '';
@@ -236,6 +263,9 @@ class WPEL_Public {
 
 		$token = wp_generate_password( 32, false, false );
 		set_transient( 'wpel_conf_' . $token, (int) $result['id'], self::TOKEN_TTL );
+		if ( ! empty( $result['attendee_id'] ) ) {
+			set_transient( 'wpel_conf_att_' . $token, (int) $result['attendee_id'], self::TOKEN_TTL );
+		}
 		wp_safe_redirect( add_query_arg( 'wpel_done', $token, self::page_url() ) . '#wpel-confirm' );
 		exit;
 	}
@@ -424,6 +454,11 @@ class WPEL_Public {
 			$res = $rid ? WPEL_Reservations::get( (int) $rid ) : null;
 			if ( $res ) {
 				$wpel_res  = $res;
+				// "I'm also attending": the sign-up saved with this reservation, if any,
+				// shown only when it belongs to the same campaign.
+				$aid       = get_transient( 'wpel_conf_att_' . $token );
+				$att       = $aid ? WPEL_Attendees::get( (int) $aid ) : null;
+				$wpel_att  = ( $att && (int) $att->event_id === (int) $res->event_id ) ? $att : null;
 				$wpel_back = $event_id ? self::page_url() : self::campaign_url( (int) $res->event_id );
 				include WPEL_DIR . 'public/views/confirm.php';
 				echo '</div>';
@@ -479,6 +514,8 @@ class WPEL_Public {
 				$wpel_open   = '' === $wpel_reason;
 				$wpel_limit  = WPEL_Qty::limit( WPEL_Data::remaining( $item ), WPEL_Data::per_max( $event ) );
 				$wpel_may    = self::may_reserve();
+				$wpel_attend = '' === WPEL_Attendees::closed_reason( $event );
+				$wpel_cap    = WPEL_Attendees::party_max( $event );
 				include WPEL_DIR . 'public/views/reserve.php';
 				echo '</div>';
 				return ob_get_clean();

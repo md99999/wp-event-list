@@ -2,6 +2,24 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.3.2] - 2026-12-05
+
+### Added
+
+- **"I'm also attending this event"** on the item sign-up form. On campaigns with *Sign up to Attend* turned on, the form has a tickbox and a *Number of people attending* field (1 up to the campaign's *Most people per sign-up*), so someone bringing an item can say they are coming too without filling in a second form. Name, email, phone and consent are typed once. The confirmation page shows the item and the attendance, each with its own confirmation code. The separate **Sign up to Attend** button stays for people who are only attending.
+
+### Changed
+
+- **Edit item** (admin campaign screen) now opens the page at the item form with the *Item* field focused, instead of at the top. The page scrolls there again once it has finished loading, so content that loads late cannot push it back up, and the heading stays clear of the admin toolbar.
+- The item button on the public list (and its disabled state when sign-ups are closed) now reads **Sign Up** instead of **Reserve**, and the item form's heading reads *Sign up to bring an item*. *All Reserved* on fully reserved items is unchanged. The form action, URL anchor (`#wpel-reserve`), nonce and server-side checks are the same.
+
+### Security
+
+- The item and the attendance are saved in one database transaction: the attendee row uses the same conditional `INSERT ... SELECT` as Sign up to Attend (campaign open, attending on, party within the limit, inside the sign-up window), and if it inserts nothing, the item reservation is rolled back. Both are saved, or neither.
+- Only the exact value `1` ticks the box (arrays and look-alikes are ignored). The number of people is read only when it is ticked, with the same hardened parser as every other quantity, and is re-checked on the write path. A tick forged on a campaign without Sign up to Attend is refused and nothing is saved.
+- The attendance id travels only in a server-side transient keyed by the existing random confirmation token, never in the URL, and the confirmation page shows it only when it belongs to the same campaign. Output is escaped throughout.
+- New checks in `tools/tests/reserve-test.php` (35 more), including a race where attending is switched off between the checks and the insert.
+
 ## [1.3.1] - 2026-12-03
 
 ### Added

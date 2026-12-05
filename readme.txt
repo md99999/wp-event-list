@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -87,6 +87,11 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.3.2 =
+* The item button on the public list now reads "Sign Up" instead of "Reserve".
+* "I'm also attending this event" on the item sign-up form, with number of people; item and attendance are saved together.
+* Edit item opens the page at the item form instead of the top.
+
 = 1.3.1 =
 * "Browse Media Library" buttons next to the campaign image, Event Details and item image fields.
 
@@ -116,6 +121,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.3.2 =
+The public item button is relabelled "Sign Up", and people bringing an item can sign up to attend on the same form.
 
 = 1.3.1 =
 Pick images and PDFs from the Media Library instead of pasting their addresses.

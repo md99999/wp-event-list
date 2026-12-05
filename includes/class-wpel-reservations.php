@@ -34,12 +34,17 @@ class WPEL_Reservations {
 	 * @param int   $item_id Item id.
 	 * @param int   $qty     Already validated by WPEL_Qty::check_reserve(); re-checked here.
 	 * @param array $person  name, email, phone (already validated by WPEL_Input).
-	 * @return array|WP_Error [ id, confirmation ] on success.
+	 * @param int   $party   "I'm also attending" (1.3.2): number of people to sign
+	 *                       up to attend in the same transaction, or 0 for none.
+	 *                       Both rows are saved, or neither.
+	 * @return array|WP_Error [ id, confirmation, attendee_id, attendee_confirmation ]
+	 *                        on success; the attendee values are 0 and '' when $party is 0.
 	 */
-	public static function reserve( $item_id, $qty, array $person ) {
+	public static function reserve( $item_id, $qty, array $person, $party = 0 ) {
 		global $wpdb;
 		$item_id = (int) $item_id;
 		$qty     = (int) $qty;
+		$party   = (int) $party;
 		// Defence in depth: the caller validated, but this is the write path.
 		if ( $item_id < 1 || $qty < 1 || $qty > WPEL_Qty::HARD_MAX ) {
 			return new WP_Error( 'wpel_qty', __( 'That quantity is not valid.', 'wp-event-list' ) );
@@ -52,6 +57,15 @@ class WPEL_Reservations {
 		}
 		if ( $qty > WPEL_Data::per_max( $event ) ) {
 			return new WP_Error( 'wpel_qty', __( 'That quantity is more than one reservation may take.', 'wp-event-list' ) );
+		}
+		if ( 0 !== $party ) {
+			if ( $party < 1 || $party > WPEL_Attendees::party_max( $event ) ) {
+				return new WP_Error( 'wpel_party', __( 'That number of people is not valid.', 'wp-event-list' ) );
+			}
+			$reason = WPEL_Attendees::closed_reason( $event );
+			if ( '' !== $reason ) {
+				return new WP_Error( 'wpel_closed', $reason );
+			}
 		}
 
 		$items  = WPEL_DB::table( 'items' );
@@ -126,11 +140,35 @@ class WPEL_Reservations {
 			return new WP_Error( 'wpel_db', __( 'Your reservation could not be saved. Please try again.', 'wp-event-list' ) );
 		}
 		$id = (int) $wpdb->insert_id;
+
+		$att_id   = 0;
+		$att_code = '';
+		if ( $party > 0 ) {
+			// Same conditional insert as Sign up to Attend, inside this transaction:
+			// if the campaign changed (attend switched off, limit lowered) nothing is kept.
+			$att_code = WPEL_Util::random_code( 10 );
+			$att_rows = WPEL_Attendees::insert_row( (int) $item->event_id, $party, $person, $att_code );
+			if ( 1 !== $att_rows ) {
+				$wpdb->query( 'ROLLBACK' );
+				if ( false === $att_rows ) {
+					return new WP_Error( 'wpel_db', __( 'Your reservation could not be saved. Please try again.', 'wp-event-list' ) );
+				}
+				$reason = WPEL_Attendees::closed_reason( WPEL_Data::event( $item->event_id ) );
+				return new WP_Error( 'wpel_closed', '' !== $reason ? $reason : __( 'The event changed while you were filling in the form. Please check the number of people and try again.', 'wp-event-list' ) );
+			}
+			$att_id = (int) $wpdb->insert_id;
+		}
+
 		$wpdb->query( 'COMMIT' );
 		WPEL_Audit::log( 'reserve', 'reservation', $id, 'item ' . $item_id . ' x' . $qty );
+		if ( $att_id ) {
+			WPEL_Audit::log( 'attend', 'attendee', $att_id, 'event ' . (int) $item->event_id . ' x' . $party . ' with reservation ' . $id );
+		}
 		return array(
-			'id'           => $id,
-			'confirmation' => $code,
+			'id'                    => $id,
+			'confirmation'          => $code,
+			'attendee_id'           => $att_id,
+			'attendee_confirmation' => $att_code,
 		);
 	}
 

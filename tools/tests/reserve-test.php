@@ -3,7 +3,8 @@
  * Reserving end to end against the in-memory database: the counts can never go
  * over what is needed or below zero, whatever the request says, including two
  * people racing for the last item and tampered form submissions (negative
- * quantities, more than is left, missing nonce, bots).
+ * quantities, more than is left, missing nonce, bots), and the "I'm also
+ * attending" box that saves an attendance in the same transaction (1.3.2).
  *
  * Run from the plugin folder:  php tools/tests/reserve-test.php
  *
@@ -462,6 +463,103 @@ wpel_check( is_wp_error( $r ) && 0 === $db()->reserved( $item ), 'reserve after 
 $db()->t['events'][ $ev ]->event_start = '2026-12-03 10:00:01';
 $r = WPEL_Reservations::reserve( $item, 1, $person );
 wpel_check( is_array( $r ) && 1 === $db()->reserved( $item ), 'reserve one second before the event (no close time) is accepted' );
+
+/* ============================== "I'm also attending" on the item form (1.3.2). */
+/** Proxy database: switches Sign up to Attend off just before the attendee insert, to prove the rollback. */
+class WPEL_Test_WPDB_Flip extends WPEL_Test_WPDB {
+	public $flip = false;
+	public function query( $q ) {
+		if ( $this->flip && is_array( $q ) && 0 === strpos( preg_replace( '/\s+/', ' ', $q[0] ), 'INSERT INTO wp_wpel_attendees' ) ) {
+			foreach ( $this->t['events'] as $e ) {
+				$e->rsvp_enabled = 0;
+			}
+		}
+		return parent::query( $q );
+	}
+}
+$atts = function () {
+	return count( $GLOBALS['wpdb']->t['attendees'] );
+};
+
+wpel_reset();
+$ev   = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+$item = $db()->add_item( $ev, 5 );
+$r    = WPEL_Reservations::reserve( $item, 2, $person, 3 );
+wpel_check( is_array( $r ) && 2 === $db()->reserved( $item ) && 1 === $db()->reservation_count() && 1 === $atts(), 'also attending: item and attendance both saved' );
+$a = $db()->t['attendees'][1];
+wpel_check( 3 === $a->party_size && (int) $ev === $a->event_id && 'Pat Doe' === $a->name && 'pat@example.com' === $a->email, 'also attending: attendee row holds the party and the same person' );
+wpel_check( 1 === $r['attendee_id'] && $r['attendee_confirmation'] === $a->confirmation && $r['attendee_confirmation'] !== $r['confirmation'], 'also attending: its own confirmation code is returned' );
+$r = WPEL_Reservations::reserve( $item, 1, $person );
+wpel_check( is_array( $r ) && 0 === $r['attendee_id'] && '' === $r['attendee_confirmation'] && 1 === $atts(), 'no party: reservation only, as before' );
+
+foreach ( array( 5, -1, -1000, 1001, PHP_INT_MAX, PHP_INT_MIN ) as $bad ) {
+	wpel_reset();
+	$ev   = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+	$item = $db()->add_item( $ev, 5 );
+	$r    = WPEL_Reservations::reserve( $item, 1, $person, $bad );
+	wpel_check( is_wp_error( $r ) && 'wpel_party' === $r->get_error_code() && 0 === $db()->reserved( $item ) && 0 === $db()->reservation_count() && 0 === $atts(), "also attending: party $bad refused, nothing saved" );
+}
+
+wpel_reset();
+$ev   = $db()->add_event(); // Sign up to Attend off.
+$item = $db()->add_item( $ev, 5 );
+$r    = WPEL_Reservations::reserve( $item, 1, $person, 2 );
+wpel_check( is_wp_error( $r ) && 'wpel_closed' === $r->get_error_code() && 0 === $db()->reserved( $item ) && 0 === $atts(), 'also attending refused when the campaign does not offer it; item not reserved either' );
+
+wpel_reset();
+$ev   = $db()->add_event( array( 'rsvp_enabled' => 1 ) );
+$item = $db()->add_item( $ev, 2, 2 ); // Full.
+$r    = WPEL_Reservations::reserve( $item, 1, $person, 2 );
+wpel_check( is_wp_error( $r ) && 'wpel_taken' === $r->get_error_code() && 0 === $atts(), 'item gone: attendance not saved either' );
+
+// Race: Sign up to Attend switched off after the PHP checks, before the attendee insert.
+wpel_reset();
+$GLOBALS['wpdb'] = new WPEL_Test_WPDB_Flip();
+$ev              = $db()->add_event( array( 'rsvp_enabled' => 1 ) );
+$item            = $db()->add_item( $ev, 5, 1 );
+$db()->flip      = true;
+$r               = WPEL_Reservations::reserve( $item, 2, $person, 2 );
+wpel_check( is_wp_error( $r ) && 'wpel_closed' === $r->get_error_code(), 'race: attendance refused by the live row' );
+wpel_check( 1 === $db()->reserved( $item ) && 0 === $db()->reservation_count() && 0 === $atts(), 'race: the item reservation is rolled back too (both or neither)' );
+
+// The form.
+wpel_reset();
+$ev   = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+$item = $db()->add_item( $ev, 5 );
+$o    = wpel_submit( $item, array( 'wpel_also_attend' => '1', 'wpel_party' => '2' ) );
+wpel_check( null !== $o['redirect'] && 1 === $db()->reserved( $item ) && 1 === $atts() && 2 === $db()->t['attendees'][1]->party_size, 'form: ticked box saves the item and the attendance' );
+$tok = str_repeat( 'A', 32 );
+wpel_check( 1 === get_transient( 'wpel_conf_' . $tok ) && 1 === get_transient( 'wpel_conf_att_' . $tok ), 'form: confirmation token points at both rows' );
+wpel_check( false === strpos( (string) $o['redirect'], 'att' ), 'form: no attendee id in the URL' );
+
+wpel_reset();
+$ev   = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+$item = $db()->add_item( $ev, 5 );
+$o    = wpel_submit( $item, array( 'wpel_party' => '999' ) );
+wpel_check( null !== $o['redirect'] && 1 === $db()->reserved( $item ) && 0 === $atts() && false === get_transient( 'wpel_conf_att_' . $tok ), 'form: box not ticked, people field ignored even when out of range' );
+foreach ( array( 'on', 'true', '01', ' 1', array( '1' ) ) as $bad ) {
+	wpel_reset();
+	$ev   = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+	$item = $db()->add_item( $ev, 5 );
+	$o    = wpel_submit( $item, array( 'wpel_also_attend' => $bad, 'wpel_party' => '2' ) );
+	wpel_check( null !== $o['redirect'] && 0 === $atts(), 'form: only the exact value 1 ticks the box, not ' . var_export( $bad, true ) );
+}
+
+wpel_reset();
+$ev   = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+$item = $db()->add_item( $ev, 5 );
+foreach ( array( '0', '-1', '5', '1e1', '0x2', '2.5', '2 OR 1=1', '<b>2</b>', '', array( '2' ) ) as $bad ) {
+	$o = wpel_submit( $item, array( 'wpel_also_attend' => '1', 'wpel_party' => $bad ) );
+	wpel_check( null === $o['redirect'] && $o['errors'] && 0 === $db()->reserved( $item ) && 0 === $db()->reservation_count() && 0 === $atts(), 'form: ticked box refuses people ' . var_export( $bad, true ) . '; nothing saved' );
+}
+$o = wpel_submit( $item, array( 'wpel_also_attend' => '1', 'wpel_party' => null ) );
+wpel_check( null === $o['redirect'] && 0 === $atts(), 'form: ticked box with the people field missing is refused' );
+
+wpel_reset();
+$ev   = $db()->add_event(); // Sign up to Attend off: a forged tick is refused, nothing saved.
+$item = $db()->add_item( $ev, 5 );
+$o    = wpel_submit( $item, array( 'wpel_also_attend' => '1', 'wpel_party' => '2' ) );
+wpel_check( null === $o['redirect'] && $o['errors'] && 0 === $db()->reserved( $item ) && 0 === $atts(), 'form: tick forged on a campaign without Sign up to Attend is refused' );
 
 /* ------------------------------------------------- Messages (settings). */
 wpel_reset();

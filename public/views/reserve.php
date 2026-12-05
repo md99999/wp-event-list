@@ -4,7 +4,8 @@
  *
  * Variables: $wpel_item, $wpel_event, $wpel_state (null or [ item_id, errors, values ]),
  * $wpel_back (list URL), $wpel_open (sign-ups open), $wpel_reason (why not, or ''),
- * $wpel_limit (most one reservation may take now), $wpel_may (visitor may reserve).
+ * $wpel_limit (most one reservation may take now), $wpel_may (visitor may reserve),
+ * $wpel_attend (the campaign offers Sign up to Attend now), $wpel_cap (most people per sign-up).
  *
  * @package WPEventList
  */
@@ -25,7 +26,7 @@ $wpel_req_p  = (bool) WPEL_Settings::get( 'require_phone' );
 <div id="wpel-reserve" class="wpel-reserve">
 	<p><a href="<?php echo esc_url( $wpel_back ); ?>">&larr; <?php esc_html_e( 'Back to the list', 'wp-event-list' ); ?></a></p>
 
-	<h2><?php esc_html_e( 'Reserve an item', 'wp-event-list' ); ?></h2>
+	<h2><?php esc_html_e( 'Sign up to bring an item', 'wp-event-list' ); ?></h2>
 	<div class="wpel-panel">
 		<p><strong><?php echo esc_html( $wpel_event->title ); ?></strong> &middot; <?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_event->event_start ) ); ?>
 			<?php if ( '' !== (string) $wpel_event->location ) : ?>
@@ -97,6 +98,24 @@ $wpel_req_p  = (bool) WPEL_Settings::get( 'require_phone' );
 				<label for="wpel-phone"><?php esc_html_e( 'Phone number', 'wp-event-list' ); ?><?php if ( $wpel_req_p ) : ?> <span class="required" aria-hidden="true">*</span><?php endif; ?></label>
 				<input type="tel" id="wpel-phone" name="wpel_phone" <?php echo $wpel_req_p ? 'required' : ''; ?> maxlength="<?php echo esc_attr( WPEL_Input::PHONE_MAX ); ?>" autocomplete="tel" value="<?php echo esc_attr( $wpel_val( 'phone' ) ); ?>">
 			</p>
+			<?php if ( $wpel_attend ) : ?>
+				<fieldset class="wpel-also-attend">
+					<legend class="screen-reader-text"><?php esc_html_e( 'Attending the event', 'wp-event-list' ); ?></legend>
+					<p class="wpel-field wpel-check">
+						<label><input type="checkbox" id="wpel-also-attend" name="wpel_also_attend" value="1" <?php checked( '1', $wpel_val( 'also_attend' ) ); ?>> <?php esc_html_e( "I'm also attending this event", 'wp-event-list' ); ?></label>
+					</p>
+					<p class="wpel-field wpel-party">
+						<label for="wpel-party"><?php esc_html_e( 'Number of people attending', 'wp-event-list' ); ?></label>
+						<input type="number" id="wpel-party" name="wpel_party" min="1" max="<?php echo esc_attr( $wpel_cap ); ?>" step="1" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="<?php echo esc_attr( $wpel_val( 'party', '1' ) ); ?>">
+						<span class="description">
+							<?php
+							/* translators: %s: largest number of people allowed */
+							echo esc_html( sprintf( __( 'Including yourself. From 1 to %s. Used only when the box above is ticked.', 'wp-event-list' ), number_format_i18n( $wpel_cap ) ) );
+							?>
+						</span>
+					</p>
+				</fieldset>
+			<?php endif; ?>
 			<p class="wpel-hp" aria-hidden="true">
 				<label for="wpel-website"><?php esc_html_e( 'Leave this field empty', 'wp-event-list' ); ?></label>
 				<input type="text" id="wpel-website" name="wpel_website" value="" tabindex="-1" autocomplete="off">
