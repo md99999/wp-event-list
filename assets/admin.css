@@ -58,3 +58,6 @@
 .wpel-media { margin-top: 6px !important; }
 .wpel-media-note { display: block; margin-top: 4px; color: #b32d2e; }
 .wpel-media-note:empty { display: none; }
+
+/* Item form: keep its heading clear of the admin toolbar when the page jumps to it. */
+#wpel-item-form { scroll-margin-top: 48px; }

@@ -7,6 +7,34 @@
  * capability, the campaign owner and that the ids are exactly that
  * campaign's items. No HTML is built from data here.
  */
+// Opening an item to edit (Edit link, or after a save): make sure the page ends
+// up at the item form. The browser's own #wpel-item-form jump can be undone by
+// content that loads after it (the Media Library scripts, admin notices), so
+// scroll again once the page has finished loading. Reads only a fixed hash and
+// fixed element ids; nothing from the URL is used beyond that comparison.
+( function () {
+	'use strict';
+
+	if ( '#wpel-item-form' !== window.location.hash ) {
+		return;
+	}
+	function go() {
+		var heading = document.getElementById( 'wpel-item-form' );
+		var field = document.getElementById( 'wpel-iname' );
+		if ( heading ) {
+			heading.scrollIntoView( { block: 'start' } );
+		}
+		if ( field && document.activeElement !== field ) {
+			field.focus( { preventScroll: true } );
+		}
+	}
+	if ( 'complete' === document.readyState ) {
+		go();
+	} else {
+		window.addEventListener( 'load', go );
+	}
+}() );
+
 ( function () {
 	'use strict';
 

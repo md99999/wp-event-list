@@ -10,6 +10,7 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 
 ### Changed
 
+- **Edit item** (admin campaign screen) now opens the page at the item form with the *Item* field focused, instead of at the top. The page scrolls there again once it has finished loading, so content that loads late cannot push it back up, and the heading stays clear of the admin toolbar.
 - The item button on the public list (and its disabled state when sign-ups are closed) now reads **Sign Up** instead of **Reserve**, and the item form's heading reads *Sign up to bring an item*. *All Reserved* on fully reserved items is unchanged. The form action, URL anchor (`#wpel-reserve`), nonce and server-side checks are the same.
 
 ### Security

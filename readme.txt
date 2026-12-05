@@ -90,6 +90,7 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 = 1.3.2 =
 * The item button on the public list now reads "Sign Up" instead of "Reserve".
 * "I'm also attending this event" on the item sign-up form, with number of people; item and attendance are saved together.
+* Edit item opens the page at the item form instead of the top.
 
 = 1.3.1 =
 * "Browse Media Library" buttons next to the campaign image, Event Details and item image fields.
