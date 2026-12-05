@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -87,6 +87,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.4.1 =
+* New USER.md: a plain-language user guide for organisers and staff, from first setup to check-in and clean-up.
+
 = 1.4.0 =
 * The items view drops the Sign up to Attend button when there are items to sign up for; attending is the tickbox on the item form, with a small link for people only attending.
 * Number of people attending is always shown on the item form, as a drop-down up to the campaign's limit (10 by default).
@@ -125,6 +128,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.4.1 =
+Adds a user guide (USER.md). No code or database changes.
 
 = 1.4.0 =
 Attending is signed up for on the item form; the items view no longer shows a separate Sign up to Attend button.

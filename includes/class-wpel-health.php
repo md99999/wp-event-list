@@ -50,7 +50,7 @@ class WPEL_Health {
 	 * adding it here.
 	 */
 	const MANIFEST = array(
-		'.htaccess', 'CHANGELOG.md', 'LICENSE', 'README.md', 'SECURITY.md', 'admin/', 'admin/.htaccess',
+		'.htaccess', 'CHANGELOG.md', 'LICENSE', 'README.md', 'SECURITY.md', 'USER.md', 'admin/', 'admin/.htaccess',
 		'admin/class-wpel-admin.php', 'admin/index.php', 'admin/views/', 'admin/views/.htaccess',
 		'admin/views/events.php', 'admin/views/index.php',
 		'admin/views/partials/', 'admin/views/partials/.htaccess', 'admin/views/partials/health.php',

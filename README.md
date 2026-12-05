@@ -2,6 +2,8 @@
 
 A WordPress plugin for event sign-up lists, like an Angel Tree or a covered dish supper. Staff set up each campaign (the event itself: name, date and time, place) and list the items it needs and how many of each; visitors reserve what they will bring with their name and contact details, and the list counts down until everything is accounted for.
 
+**New to the plugin?** The [User Guide](USER.md) explains every screen in plain language for organisers, staff and volunteers.
+
 ## Disclaimer: install and run at your own risk
 
 **You install and run this plugin entirely at your own risk. The author accepts no responsibility or liability for any loss, damage or compromise that results from using it.**
@@ -178,6 +180,7 @@ wp-event-list.php   Plugin bootstrap
 uninstall.php       Uninstall cleanup
 readme.txt          WordPress plugin-directory readme
 CHANGELOG.md        Release history
+USER.md             User guide for organisers and staff
 includes/           Data, quantity and input rules, reservations, settings, privacy, health check
 admin/              Admin controller and screens
 public/             Shortcode, reserve form handler and views
