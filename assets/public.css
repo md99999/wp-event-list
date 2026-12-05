@@ -22,9 +22,10 @@
 .wpel .wpel-field input[type=text], .wpel .wpel-field input[type=email], .wpel .wpel-field input[type=tel] { width: 100%; box-sizing: border-box; }
 .wpel .wpel-field input[type=number] { width: 120px; }
 .wpel .wpel-consent label, .wpel .wpel-check label { font-weight: normal; }
-/* "I'm also attending": the number of people shows once the box is ticked (browsers without :has() always show it). */
-.wpel .wpel-also-attend { border: 0; margin: 0; padding: 0; min-width: 0; }
-.wpel .wpel-also-attend:has(#wpel-also-attend:not(:checked)) .wpel-party { display: none; }
+/* "I'm also attending" and its number of people, always shown. */
+.wpel .wpel-also-attend { border: 0; margin: 0 0 8px; padding: 8px 12px; min-width: 0; border-left: 3px solid rgba(29,78,216,.5); background: rgba(29,78,216,.04); }
+.wpel .wpel-also-attend .wpel-party select { min-width: 80px; }
+.wpel .wpel-attend-note { margin: 0 0 8px; }
 .wpel .description { display: block; font-size: .85em; opacity: .75; }
 .wpel .required { color: #d63638; }
 /* Honeypot: off screen for people, still in the form for bots. */

@@ -71,12 +71,18 @@ foreach ( $wpel_events as $wpel_ev ) :
 		<?php endif; ?>
 
 		<?php if ( $wpel_rsvp && 'open' === $wpel_window ) : ?>
-			<p class="wpel-attend-action">
-				<a class="wpel-btn wpel-btn-attend" href="<?php echo esc_url( WPEL_Public::attend_url( (int) $wpel_ev->id, $wpel_page ) ); ?>"><?php esc_html_e( 'Sign up to Attend', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php echo esc_html( $wpel_ev->title ); ?></span></a>
-				<?php if ( ! $wpel_only ) : ?>
-					<span class="description"><?php esc_html_e( 'Coming along? Sign up to attend, reserve an item below, or both.', 'wp-event-list' ); ?></span>
-				<?php endif; ?>
-			</p>
+			<?php if ( $wpel_only || $wpel_left < 1 ) : ?>
+				<?php // No item to sign up for (attend-only, or every item taken): the button is the only way to attend. ?>
+				<p class="wpel-attend-action">
+					<a class="wpel-btn wpel-btn-attend" href="<?php echo esc_url( WPEL_Public::attend_url( (int) $wpel_ev->id, $wpel_page ) ); ?>"><?php esc_html_e( 'Sign up to Attend', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php echo esc_html( $wpel_ev->title ); ?></span></a>
+				</p>
+			<?php else : ?>
+				<?php // Items to sign up for (1.4.0): attending is a tickbox on the item form, so no button here; a quiet link for people only attending. ?>
+				<p class="wpel-attend-note description">
+					<?php esc_html_e( 'Coming along? Tick "I\'m also attending" when you sign up for an item.', 'wp-event-list' ); ?>
+					<a href="<?php echo esc_url( WPEL_Public::attend_url( (int) $wpel_ev->id, $wpel_page ) ); ?>"><?php esc_html_e( 'Only attending, not bringing anything?', 'wp-event-list' ); ?><span class="screen-reader-text"> <?php echo esc_html( $wpel_ev->title ); ?></span></a>
+				</p>
+			<?php endif; ?>
 		<?php endif; ?>
 
 		<?php if ( 'open' !== $wpel_window ) : ?>
