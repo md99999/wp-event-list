@@ -68,7 +68,7 @@ foreach ( array( '0', '1001', '-1', '1e3', '2.5', '0x10', ' ', 'ten', array( 5 )
 $t    = 1765000000;
 $item = WPEL_Input::time_token( $t, 7 );
 $att  = WPEL_Input::time_token( $t, 7, 'attend' );
-wpel_check( $item === $t . '.' . substr( wp_hash( 'wpel_ts|' . $t . '|7' ), 0, 20 ), 'item stamp hashes exactly as before 1.3' );
+wpel_check( $item === $t . '.' . hash_hmac( 'sha256', 'wpel_ts|v2|reserve|' . $t . '|7', wp_salt( 'nonce' ) ), 'item stamp is HMAC-SHA256 keyed with wp_salt( nonce ) (1.5.1)' );
 wpel_check( $item !== $att, 'attend stamp differs from the item stamp for the same id' );
 wpel_check( WPEL_Input::time_token_ok( $att, 7, $t + 10, 'attend' ), 'attend stamp accepted on the attend form' );
 wpel_check( ! WPEL_Input::time_token_ok( $item, 7, $t + 10, 'attend' ), 'item stamp refused on the attend form' );

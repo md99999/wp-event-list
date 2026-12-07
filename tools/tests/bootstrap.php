@@ -140,6 +140,13 @@ function esc_url_raw( $url, $protocols = null ) {
 	$p = parse_url( $url, PHP_URL_SCHEME ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
 	return ( $protocols && ! in_array( strtolower( (string) $p ), $protocols, true ) ) ? '' : $url;
 }
+/** Stand-in for wp_salt(): a distinct secret per scheme, overridable to test a missing key. */
+function wp_salt( $scheme = 'auth' ) {
+	if ( isset( $GLOBALS['wpel_t']['salt_override'] ) ) {
+		return $GLOBALS['wpel_t']['salt_override'];
+	}
+	return 'test-salt-' . $scheme;
+}
 function wp_hash( $data ) {
 	return hash_hmac( 'md5', (string) $data, 'test-salt' );
 }

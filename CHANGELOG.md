@@ -2,6 +2,24 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.5.1] - 2026-12-07
+
+### Security
+
+- **Signed form time stamp hardened** on both public forms (Sign Up and Sign up to Attend). The stamp is now `hash_hmac( 'sha256', ..., wp_salt( 'nonce' ) )` at full length (was `wp_hash`, an HMAC-MD5 with the auth salt, cut to 80 bits), still compared with `hash_equals`. The signed data names a version, the form kind, the time and the record id. The exact format (`<9-11 digits>.<64 lowercase hex>`) is enforced before hashing, and with no secret key no stamp verifies.
+- **Shorter window**: a form is accepted from 3 seconds to **1 hour** after it was shown (was up to a day).
+- **One generic message**: a tripped honeypot and a failed time check now show the same message, so a bot cannot tell which check it hit. Bot checks run before field validation, so a bot never sees field errors.
+- **Logged**: each refusal writes a `bot_blocked` entry to the audit log (*Recent activity* in Settings) with the form kind, record id and the check name only; no submitted value or IP address. At most 10 entries per visitor per hour, in a bucket separate from the reservation rate limit.
+- Unchanged: the per-form nonce, the per-visitor rate limit and the CAPTCHA hooks.
+
+### Changed
+
+- Forms rendered before the update carry the old stamp format and are refused once with the generic message; the visitor fills the form in again.
+
+### Added
+
+- New `tools/tests/bot-test.php` (169 checks): HMAC key and algorithm, the 3 s and 1 h boundaries, tampering, malformed and old-format stamps, fail-closed without a key, generic message for every trip on both forms, log content and cap, and the honeypot markup.
+
 ## [1.5.0] - 2026-12-07
 
 ### Added
