@@ -12,11 +12,11 @@
  * campaign that is currently listed; anything else gets a friendly message.
  *
  * The form posts back to the same page. The handler runs on template_redirect,
- * before any output: it checks the nonce, the login setting, a honeypot and a
- * per-visitor rate limit, validates every field, then reserves atomically. On
- * success it redirects (Post/Redirect/Get) to a confirmation addressed by a
- * random one-time token, so a reload never submits twice and no personal data
- * travels in the URL. On failure the form is shown again with the errors.
+ * before any output: it checks the nonce, the login setting, a honeypot, a
+ * signed time stamp (3 seconds to 1 hour old) and a per-visitor rate limit,
+ * validates every field, then reserves atomically. On success it redirects
+ * (Post/Redirect/Get) to a confirmation addressed by a random one-time token,
+ * so a reload never submits twice and no personal data travels in the URL. On failure the form is shown again with the errors.
  *
  * @package WPEventList
  */
@@ -147,13 +147,10 @@ class WPEL_Public {
 			return;
 		}
 		// Bot checks: hidden honeypot field, and a signed time stamp proving the form
-		// was shown by this site at least a few seconds ago.
-		if ( ! WPEL_Input::honeypot_ok( WPEL_Util::post( 'wpel_website', null ) ) ) {
-			$fail( array( __( 'Your reservation could not be submitted.', 'wp-event-list' ) ) );
-			return;
-		}
-		if ( ! WPEL_Input::time_token_ok( WPEL_Util::post( 'wpel_ts' ), $item_id, time() ) ) {
-			$fail( array( __( 'That was quicker than we expected, or the form is too old. Please check your details and press Submit again.', 'wp-event-list' ) ) );
+		// was shown by this site 3 seconds to 1 hour ago. One generic message for
+		// both, so a bot is not told which check it tripped; the check is logged.
+		if ( ! self::bot_checks_pass( 'reserve', $item_id ) ) {
+			$fail( array( self::bot_message( 'reserve' ) ) );
 			return;
 		}
 		/**
@@ -297,12 +294,8 @@ class WPEL_Public {
 			$fail( array( __( 'Please log in to sign up.', 'wp-event-list' ) ) );
 			return;
 		}
-		if ( ! WPEL_Input::honeypot_ok( WPEL_Util::post( 'wpel_website', null ) ) ) {
-			$fail( array( __( 'Your sign-up could not be submitted.', 'wp-event-list' ) ) );
-			return;
-		}
-		if ( ! WPEL_Input::time_token_ok( WPEL_Util::post( 'wpel_ts' ), $event_id, time(), 'attend' ) ) {
-			$fail( array( __( 'That was quicker than we expected, or the form is too old. Please check your details and press Submit again.', 'wp-event-list' ) ) );
+		if ( ! self::bot_checks_pass( 'attend', $event_id ) ) {
+			$fail( array( self::bot_message( 'attend' ) ) );
 			return;
 		}
 		/**
@@ -386,6 +379,45 @@ class WPEL_Public {
 		set_transient( 'wpel_aconf_' . $token, (int) $result['id'], self::TOKEN_TTL );
 		wp_safe_redirect( add_query_arg( self::ATTEND_DONE_ARG, $token, self::page_url() ) . '#wpel-confirm' );
 		exit;
+	}
+
+	/** Most bot-check log entries written per visitor per hour, so a flood cannot fill the log. */
+	const BOT_LOG_LIMIT = 10;
+
+	/**
+	 * Run the honeypot and time stamp checks for one public form, and log a
+	 * failure. The log entry holds only fixed text (form kind and check name)
+	 * and the record id: never the submitted values, the IP address or any
+	 * personal data.
+	 *
+	 * @param string $form 'reserve' or 'attend' (fixed by the caller, never from the request).
+	 * @param int    $id   Item id (reserve) or campaign id (attend), already validated.
+	 * @return bool True when both checks pass.
+	 */
+	private static function bot_checks_pass( $form, $id ) {
+		$form    = 'attend' === $form ? 'attend' : 'reserve';
+		$tripped = WPEL_Input::bot_check(
+			WPEL_Util::post( 'wpel_website', null ),
+			WPEL_Util::post( 'wpel_ts', null ),
+			(int) $id,
+			time(),
+			'attend' === $form ? 'attend' : ''
+		);
+		if ( '' === $tripped ) {
+			return true;
+		}
+		if ( ! WPEL_Util::rate_limited( 'botlog', self::BOT_LOG_LIMIT, HOUR_IN_SECONDS ) ) {
+			$check = 'honeypot' === $tripped ? 'honeypot' : 'time';
+			WPEL_Audit::log( 'bot_blocked', 'attend' === $form ? 'event' : 'item', (int) $id, 'Blocked a ' . $form . ' submission: ' . $check . ' check failed.' );
+		}
+		return false;
+	}
+
+	/** The one message a visitor sees when any bot check fails. */
+	private static function bot_message( $form ) {
+		return 'attend' === $form
+			? __( 'Your sign-up could not be submitted. Please fill in the form again and press Submit.', 'wp-event-list' )
+			: __( 'Your reservation could not be submitted. Please fill in the form again and press Submit.', 'wp-event-list' );
 	}
 
 	private static function field_error( $label, $code, $field ) {

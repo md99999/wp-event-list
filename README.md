@@ -107,7 +107,8 @@ The role is created once, on activation or on the 1.5 upgrade. If you delete it 
 The reserve form has its own lightweight checks, so it works with or without a CAPTCHA:
 
 - a hidden **honeypot** field that people never see and bots fill in;
-- a **signed time stamp**: a submission less than 3 seconds after the form was shown, or more than a day later, or with an edited stamp, is refused (the signature uses the site's secret salt);
+- a **signed time stamp**: a submission less than 3 seconds after the form was shown, or more than 1 hour later, or with an edited stamp, is refused. The stamp is signed with HMAC-SHA256 keyed by `wp_salt( 'nonce' )` (your `NONCE_KEY` and `NONCE_SALT`) and checked with `hash_equals`;
+- whichever check trips, the visitor sees the same generic message, and a `bot_blocked` entry naming the check (never the submitted values or IP address) goes in the audit log, at most 10 per visitor per hour;
 - a **rate limit** per visitor per hour (Settings; default 10), counted per logged-in user or per IP address, stored only as a keyed hash;
 - the WordPress nonce, bound to the item.
 
@@ -175,6 +176,7 @@ php tools/tests/attend-test.php     # Sign up to Attend: switch, party limit, fo
 php tools/tests/media-test.php      # Browse Media Library buttons: who sees them, fixed fields, escaping, script rules
 php tools/tests/pages-test.php      # Event List page layout (full width), tampered template values
 php tools/tests/guide-test.php      # User Guide page: Markdown rendering, hostile input, file loading
+php tools/tests/bot-test.php        # honeypot and signed time stamp on both public forms, generic error, logging
 php tools/tests/role-test.php       # Event List Manager role: exact capabilities, install once, uninstall, login redirect
 php tools/tests/structure-test.php  # guards, .htaccess, manifest, escaping, SQL, superglobals
 ```

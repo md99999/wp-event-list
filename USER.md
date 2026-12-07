@@ -391,7 +391,7 @@ Something has been signed up for. Cancel the item's reservations first, or archi
 Find it in the report (search for their name or confirmation code), press **Cancel**, and ask them to sign up again.
 
 ### A visitor says the form keeps refusing them.
-Ask them to reload the page and try again, not too quickly (the form refuses submissions sent within a few seconds of opening, which is a bot check) and not after leaving the page open for a day. If many people on the same Wi-Fi are signing up, the **Reservations per visitor per hour** limit may have been reached; an administrator can raise it in Settings.
+Ask them to reload the page and try again, not too quickly (the form refuses submissions sent within a few seconds of opening, which is a bot check) and not after leaving the page open for more than an hour. These bot checks show the same message whichever one tripped, so the message alone will not say which; administrators can see a *bot_blocked* entry naming the check in the *Recent activity* list on *Event List > Settings*. If many people on the same Wi-Fi are signing up, the **Reservations per visitor per hour** limit may have been reached; an administrator can raise it in Settings.
 
 ### There is no Browse Media Library button.
 Your role cannot upload files. Paste the image's `https://` address instead, or ask an Editor or Administrator.

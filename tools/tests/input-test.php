@@ -83,7 +83,7 @@ $now = 1800000000;
 $tok = WPEL_Input::time_token( $now - 10, 5 );
 wpel_check( WPEL_Input::time_token_ok( $tok, 5, $now ), 'time stamp 10 s old accepted' );
 wpel_check( ! WPEL_Input::time_token_ok( WPEL_Input::time_token( $now - 1, 5 ), 5, $now ), 'time stamp 1 s old refused (bot speed)' );
-wpel_check( ! WPEL_Input::time_token_ok( WPEL_Input::time_token( $now - 90000, 5 ), 5, $now ), 'time stamp over a day old refused' );
+wpel_check( ! WPEL_Input::time_token_ok( WPEL_Input::time_token( $now - 90000, 5 ), 5, $now ), 'time stamp over an hour old refused' );
 wpel_check( ! WPEL_Input::time_token_ok( WPEL_Input::time_token( $now + 60, 5 ), 5, $now ), 'time stamp from the future refused' );
 wpel_check( ! WPEL_Input::time_token_ok( $tok, 6, $now ), 'time stamp for another item refused' );
 wpel_check( ! WPEL_Input::time_token_ok( ( $now - 100 ) . substr( $tok, strpos( $tok, '.' ) ), 5, $now ), 'time stamp with an edited time refused (signature)' );

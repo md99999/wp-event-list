@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -87,6 +87,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.5.1 =
+* Stronger bot checks on the Sign Up and Sign up to Attend forms: the form time stamp is now signed with HMAC-SHA256 using your site's nonce salt, and a form is accepted from 3 seconds to 1 hour after it was shown. Bot refusals show one generic message and are logged.
+
 = 1.5.0 =
 * New Event List Manager role: manage campaigns, items and reports, with no access to Posts, Pages, Media or Comments (not even drafts). Managers land on Event List after logging in.
 
@@ -134,6 +137,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.5.1 =
+Hardens the public forms' bot checks. A form left open since before the update, or for more than an hour, needs to be filled in again. No database changes.
 
 = 1.5.0 =
 Adds the Event List Manager role for list organisers who must not post or edit site content. Database version 5; the role is created on update.
