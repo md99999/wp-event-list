@@ -389,7 +389,7 @@ class WPEL_Admin {
 		$was_own  = (int) WPEL_Settings::get( 'restrict_own' );
 		$settings = WPEL_Settings::sanitize( self::posted() );
 		if ( (int) $settings['restrict_own'] !== $was_own ) {
-			WPEL_Audit::log( $settings['restrict_own'] ? 'restrict_own_on' : 'restrict_own_off', 'settings', 0, 'Authors and Contributors limited to their own campaigns: ' . ( $settings['restrict_own'] ? 'on' : 'off' ) );
+			WPEL_Audit::log( $settings['restrict_own'] ? 'restrict_own_on' : 'restrict_own_off', 'settings', 0, 'Authors, Contributors and Event List Managers limited to their own campaigns: ' . ( $settings['restrict_own'] ? 'on' : 'off' ) );
 		}
 		WPEL_Settings::save( $settings );
 		if ( WPEL_Settings::$rejected ) {

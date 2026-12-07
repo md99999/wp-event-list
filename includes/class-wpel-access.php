@@ -3,9 +3,9 @@
  * Who may see and change which campaign.
  *
  * Each campaign has an owner (the user who created it; Administrators and
- * Editors can reassign it). With the "Restrict Authors and Contributors to
- * their own campaigns" setting on, a user without wpel_manage_all sees and
- * changes only the campaigns they own, with their items and reservations.
+ * Editors can reassign it). With the "Own campaigns only" setting on, a user
+ * without wpel_manage_all sees and changes only the campaigns they own,
+ * with their items and reservations.
  * The checks live in the data layer (every read for the admin screens, every
  * write, delete, cancel and CSV export), so a tampered id cannot get around
  * them. Off by default: every staff role then sees every campaign, as in 1.0.

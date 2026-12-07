@@ -212,7 +212,7 @@ $wpel_e    = array(
 							<option value="<?php echo esc_attr( (int) $wpel_uid ); ?>" <?php selected( (int) $wpel_e['owner_id'], (int) $wpel_uid ); ?>><?php echo esc_html( $wpel_uname ); ?></option>
 						<?php endforeach; ?>
 					</select>
-					<p class="description"><?php esc_html_e( 'Who runs this campaign. With "Own campaigns only" on in Settings, Authors and Contributors see only the campaigns they own.', 'wp-event-list' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Who runs this campaign. With "Own campaigns only" on in Settings, Authors, Contributors and Event List Managers see only the campaigns they own.', 'wp-event-list' ); ?></p>
 				<?php else : ?>
 					<?php echo esc_html( $wpel_event ? WPEL_Access::owner_name( $wpel_event ) : wp_get_current_user()->display_name ); ?>
 					<p class="description"><?php esc_html_e( 'An Administrator or Editor can give this campaign to someone else.', 'wp-event-list' ); ?></p>

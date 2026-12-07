@@ -2,6 +2,26 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-07
+
+### Added
+
+- **Event List Manager role** for people who run sign-up lists but must not post or edit anything else on the website. It holds only `read`, `wpel_manage` and `wpel_reports`: managers can maintain campaigns and items and open the Reservations and Attendees reports and the check-in sheet, and see their Profile. They have no Posts, Pages, Media or Comments, not even drafts (unlike Contributor, which can still write and edit its own draft posts). Give it under *Users*.
+- After logging in, users who can manage lists but cannot write posts go straight to *Event List* instead of an empty Dashboard. An explicit destination (for example a link to their profile) is kept.
+- New `tools/tests/role-test.php` (39 checks).
+
+### Changed
+
+- *Own campaigns only* now names Event List Managers alongside Authors and Contributors; it applies to them the same way (they do not hold `wpel_manage_all`).
+- Database version 5, so existing sites create the role on update without re-activating.
+
+### Security
+
+- Least privilege: the role has no core content capability (`edit_posts`, `edit_pages`, `upload_files`, `moderate_comments`, `unfiltered_html` and so on), no `manage_options` and no `wpel_manage_all`.
+- The role is created once (`wpel_role_v1`). An existing role with the same slug is never overwritten, and an administrator's later changes, including deleting the role, are not undone.
+- Uninstall removes the role. Users who had only that role become Subscribers, so no account is left without a role; users with another role just lose this one.
+- The login redirect replaces only the default Dashboard destination, with a URL built by `admin_url()`; it never builds a URL from the request.
+
 ## [1.4.2] - 2026-12-05
 
 ### Added

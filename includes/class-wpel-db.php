@@ -35,7 +35,8 @@ class WPEL_DB {
 	/**
 	 * Roles granted each capability. Every staff role (Administrator, Editor,
 	 * Author, Contributor) can maintain the lists and see the reservations
-	 * report; Subscribers can do neither. Plugin settings always need
+	 * report; Subscribers can do neither. The plugin's own Event List Manager
+	 * role (WPEL_Role) holds the same two, and no core content capabilities. Plugin settings always need
 	 * manage_options. Grant or revoke with any role editor plugin.
 	 */
 	const ROLE_CAPS = array(
@@ -57,6 +58,7 @@ class WPEL_DB {
 		self::install();
 		self::install_caps();
 		self::install_caps_v2();
+		WPEL_Role::install();
 		WPEL_Pages::setup(); // Creates the public "Event List" page if it is missing.
 	}
 
@@ -65,6 +67,7 @@ class WPEL_DB {
 			self::install();
 			self::install_caps();
 			self::install_caps_v2();
+			WPEL_Role::install(); // 1.5: Event List Manager role, once.
 			// Sites upgraded without re-activating get the Event List page too (after post types exist).
 			add_action( 'init', array( 'WPEL_Pages', 'setup' ), 20 );
 		}

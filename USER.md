@@ -314,7 +314,7 @@ Permanent delete removes the campaign, its items, its reservations and its atten
 | **Event List page** | Page, layout, shortcodes | Shows the public page, its layout and every campaign's shortcode. See [section 9](#9-showing-the-list-on-your-website). |
 | **Who can reserve** | **Require login** | When ticked, only logged-in users (Subscriber or higher) can sign up. Off by default: visitors only enter their name and contact details. Everyone can still see the list. |
 | **Required details** | **Require an email address** / **Require a phone number** | Name is always required. Fields that are not required are still shown, as optional. |
-| **Who manages which campaign** | **Own campaigns only** | When ticked, Authors and Contributors see and change only the campaigns they own, with their sign-ups, reports and CSV exports. Administrators and Editors always see everything. Useful when different groups run different events. |
+| **Who manages which campaign** | **Own campaigns only** | When ticked, Authors, Contributors and Event List Managers see and change only the campaigns they own, with their sign-ups, reports and CSV exports. Administrators and Editors always see everything. Useful when different groups run different events. |
 | **Quantities and limits** | **Maximum per reservation** | The site default for how much of one item a person can take in one go (1 to 1,000,000). Each campaign can set its own. |
 | | **Reservations per visitor per hour** | Slows down misuse and bots. Default 10; 0 turns it off. Visitors sharing one connection, such as church or school Wi-Fi, share the limit, so raise it for a sign-up evening where many people use the same Wi-Fi. |
 | **Messages** | **When everything is reserved** / **When there are no active events** | The wording visitors see in those situations. Plain text only. |
@@ -334,9 +334,12 @@ The bottom of the page also shows:
 | Editor | ✓ | ✓ | ✓ | |
 | Author | ✓ | ✓ | own only, when *Own campaigns only* is on | |
 | Contributor | ✓ | ✓ | own only, when *Own campaigns only* is on | |
+| Event List Manager | ✓ | ✓ | own only, when *Own campaigns only* is on | |
 | Subscriber | | | | |
 
 Subscribers and visitors can only sign up on the website. Only Administrators can permanently delete a campaign.
+
+**Event List Manager** is the plugin's own role, for people who run sign-up lists but should not post or change anything else on the website. They can manage campaigns and items and open the reports, and nothing more: they cannot write posts or pages (not even drafts), upload to the Media Library or moderate comments. After logging in they land on **Event List**. To give someone the role, an Administrator opens **Users**, edits the person (or adds a new user) and picks **Event List Manager** under *Role*. If each manager should see only their own lists, tick **Own campaigns only** in Settings. Managers cannot use **Browse Media Library**, so they paste an image's `https://` address instead.
 
 The reports show people's names, emails and phone numbers. Give WordPress accounts only to people who need them, and give each person the lowest role that lets them do their job. An administrator can narrow who sees the reports with a role editor plugin (details in *README.md*).
 
