@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.5.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -19,14 +19,14 @@ WP Event List lets a church, school or club post what an event needs and lets pe
 * **Run it again.** Duplicate a campaign for next year: the items come along with nothing reserved, ready for a new date.
 * **Archive and delete.** Archive finished campaigns to tidy the list; Administrators can then delete them permanently, with their reservations, after downloading a CSV copy.
 * **Event summary.** With several campaigns running, the Event List page lists them first, each with a thumbnail, date, place, how much is still needed and a View items button. With just one, its items show straight away.
-* **Campaign owners.** Each campaign belongs to whoever created it; Administrators and Editors can reassign it. An optional setting restricts Authors and Contributors to their own campaigns, for when different groups run different events.
+* **Campaign owners.** Each campaign belongs to whoever created it; Administrators and Editors can reassign it. An optional setting restricts Authors, Contributors and Event List Managers to their own campaigns, for when different groups run different events.
 * **Public list.** Each campaign's list is a numbered table showing #, Item, Description, Image and Qty needed. Each item has a Reserve button, which becomes a disabled "All Reserved" once the item is taken.
 * **Sign up to Attend.** Optional per campaign: people say they are coming and how many, without bringing anything. A campaign can be attend-only. A printable check-in sheet has an Attended box for each person.
 * **Simple sign-up.** People reserve with their name, email and phone and tick a consent box. They then see a confirmation code. Logging in is optional, and you choose in Settings whether to require it.
 * **Clear messages.** The list shows when sign-ups open and when they have closed. It shows "All items have been accounted for at this time" for a fully reserved campaign, and "There are no active events at this time" when nothing is listed.
 * **Event List page.** The page is created for you on activation. Settings shows it, and every campaign's shortcode.
 * **Reservations report.** Filter the reservations, cancel one to make its quantity available again, and export to CSV.
-* **Roles.** Administrators, Editors, Authors and Contributors can maintain the lists and see the report. Optionally, Authors and Contributors see only their own campaigns. Only administrators can change Settings.
+* **Roles.** Administrators, Editors, Authors and Contributors can maintain the lists and see the report. The plugin's own **Event List Manager** role can do the same but cannot post or edit anything else on the website: no Posts, Pages, Media or Comments, not even drafts. Optionally, Authors, Contributors and Event List Managers see only their own campaigns. Only administrators can change Settings.
 * **Privacy.** WordPress personal-data export and erase both work. Every consent box adds "I have read and agreed to the privacy policy.", linked to your Privacy Policy page. Keep a privacy and cookie policy that says event registrations may ask for name, email and phone for the purposes of the event.
 
 = Security =
@@ -87,6 +87,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.5.0 =
+* New Event List Manager role: manage campaigns, items and reports, with no access to Posts, Pages, Media or Comments (not even drafts). Managers land on Event List after logging in.
+
 = 1.4.2 =
 * New Event List > User Guide page shows the user guide inside WordPress, with a User Guide button on the Settings screen.
 
@@ -131,6 +134,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+Adds the Event List Manager role for list organisers who must not post or edit site content. Database version 5; the role is created on update.
 
 = 1.4.2 =
 Adds a User Guide page to the Event List menu. No database changes.

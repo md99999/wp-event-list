@@ -27,7 +27,7 @@ class WPEL_Settings {
 			'rate_limit'          => 10, // Reservations per visitor per hour; 0 turns the limit off.
 			'empty_message'       => __( 'All items have been accounted for at this time. Thank you!', 'wp-event-list' ),
 			'none_message'        => __( 'There are no active events at this time.', 'wp-event-list' ),
-			'restrict_own'        => 0,  // Authors and Contributors see only the campaigns they own.
+			'restrict_own'        => 0,  // Authors, Contributors and Event List Managers see only the campaigns they own.
 			'uninstall_delete'    => 0,
 		);
 	}

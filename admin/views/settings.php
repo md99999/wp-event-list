@@ -129,8 +129,8 @@ $wpel_cur_tpl   = $wpel_pid ? WPEL_Pages::current_template( $wpel_pid ) : ( '' !
 	<table class="form-table" role="presentation">
 		<tr>
 			<th scope="row"><?php esc_html_e( 'Own campaigns only', 'wp-event-list' ); ?></th>
-			<td><label><input type="checkbox" name="wpel[restrict_own]" value="1" <?php checked( $wpel_s['restrict_own'], 1 ); ?>> <?php esc_html_e( 'Restrict Authors and Contributors to their own campaigns', 'wp-event-list' ); ?></label>
-				<p class="description"><?php esc_html_e( 'Off by default. When on, an Author or Contributor sees and changes only the campaigns they own, with their items and reservations, in the report and the CSV export too. A campaign belongs to whoever created it; Administrators and Editors always see every campaign and can change its owner on the campaign screen. Use this when different groups run different campaigns.', 'wp-event-list' ); ?></p></td>
+			<td><label><input type="checkbox" name="wpel[restrict_own]" value="1" <?php checked( $wpel_s['restrict_own'], 1 ); ?>> <?php esc_html_e( 'Restrict Authors, Contributors and Event List Managers to their own campaigns', 'wp-event-list' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Off by default. When on, an Author, Contributor or Event List Manager sees and changes only the campaigns they own, with their items and reservations, in the report and the CSV export too. A campaign belongs to whoever created it; Administrators and Editors always see every campaign and can change its owner on the campaign screen. Use this when different groups run different campaigns.', 'wp-event-list' ); ?></p></td>
 		</tr>
 	</table>
 
@@ -191,7 +191,7 @@ $wpel_cur_tpl   = $wpel_pid ? WPEL_Pages::current_template( $wpel_pid ) : ( '' !
 </form>
 
 <h2><?php esc_html_e( 'Who can do what', 'wp-event-list' ); ?></h2>
-<p class="description"><?php esc_html_e( 'Administrators, Editors, Authors and Contributors can maintain campaigns and their items (capability wpel_manage) and open the reservations report, which shows names, emails and phone numbers (wpel_reports). Administrators and Editors also hold wpel_manage_all: they always see every campaign and can change the owner of a campaign. With "Own campaigns only" on, everyone else sees only the campaigns they own. These settings are for Administrators only. Subscribers can only reserve. Change who holds a capability with any role editor plugin.', 'wp-event-list' ); ?></p>
+<p class="description"><?php esc_html_e( 'Administrators, Editors, Authors, Contributors and Event List Managers can maintain campaigns and their items (capability wpel_manage) and open the reservations report, which shows names, emails and phone numbers (wpel_reports). Event List Manager is this plugin\'s own role for people who run lists but must not post or edit anything else on the website: it has no access to Posts, Pages, Media or Comments, not even drafts. Give it under Users. Administrators and Editors also hold wpel_manage_all: they always see every campaign and can change the owner of a campaign. With "Own campaigns only" on, everyone else sees only the campaigns they own. These settings are for Administrators only. Subscribers can only reserve. Change who holds a capability with any role editor plugin.', 'wp-event-list' ); ?></p>
 
 <h2><?php esc_html_e( 'Recent activity', 'wp-event-list' ); ?></h2>
 <table class="widefat striped">
