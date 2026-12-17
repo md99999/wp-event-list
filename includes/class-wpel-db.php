@@ -34,17 +34,21 @@ class WPEL_DB {
 
 	/**
 	 * Roles granted each capability. Every staff role (Administrator, Editor,
-	 * Author, Contributor) can maintain the lists and see the reservations
-	 * report; Subscribers can do neither. The plugin's own Event List Manager
-	 * role (WPEL_Role) holds the same two, and no core content capabilities. Plugin settings always need
-	 * manage_options. Grant or revoke with any role editor plugin.
+	 * Author, Contributor) can maintain the lists; Subscribers cannot. Since
+	 * 1.6.0 only Administrators and the plugin's own Event List Manager role
+	 * (WPEL_Role) hold wpel_reports, the capability that shows names, emails
+	 * and phone numbers. Plugin settings always need manage_options. Grant or
+	 * revoke with any role editor plugin.
 	 */
 	const ROLE_CAPS = array(
 		'administrator' => array( 'wpel_manage', 'wpel_reports', 'wpel_manage_all' ),
-		'editor'        => array( 'wpel_manage', 'wpel_reports', 'wpel_manage_all' ),
-		'author'        => array( 'wpel_manage', 'wpel_reports' ),
-		'contributor'   => array( 'wpel_manage', 'wpel_reports' ),
+		'editor'        => array( 'wpel_manage', 'wpel_manage_all' ),
+		'author'        => array( 'wpel_manage' ),
+		'contributor'   => array( 'wpel_manage' ),
 	);
+
+	/** 1.6.0: roles that held wpel_reports by default before, and lose it once on upgrade. */
+	const REPORTS_REVOKED = array( 'editor', 'author', 'contributor' );
 
 	public static function table( $name ) {
 		global $wpdb;
@@ -58,6 +62,7 @@ class WPEL_DB {
 		self::install();
 		self::install_caps();
 		self::install_caps_v2();
+		self::install_caps_v3();
 		WPEL_Role::install();
 		WPEL_Pages::setup(); // Creates the public "Event List" page if it is missing.
 	}
@@ -67,6 +72,7 @@ class WPEL_DB {
 			self::install();
 			self::install_caps();
 			self::install_caps_v2();
+			self::install_caps_v3(); // 1.6: personal data for Administrators and Event List Managers only.
 			WPEL_Role::install(); // 1.5: Event List Manager role, once.
 			// Sites upgraded without re-activating get the Event List page too (after post types exist).
 			add_action( 'init', array( 'WPEL_Pages', 'setup' ), 20 );
@@ -110,6 +116,29 @@ class WPEL_DB {
 		update_option( 'wpel_caps_v2', 1, false );
 	}
 
+	/**
+	 * 1.6.0: names, emails and phone numbers are for Administrators and Event
+	 * List Managers only. Once (option wpel_caps_v3), take wpel_reports away
+	 * from the core roles that held it by default: Editor, Author and
+	 * Contributor. They keep wpel_manage, so they can still run the lists.
+	 * Administrators keep it (ensure_caps()), and the Event List Manager role
+	 * is not touched. An administrator who wants another role to see the
+	 * reports can grant wpel_reports again with a role editor; it is not
+	 * taken away a second time.
+	 */
+	public static function install_caps_v3() {
+		if ( get_option( 'wpel_caps_v3' ) ) {
+			return;
+		}
+		foreach ( self::REPORTS_REVOKED as $role_name ) {
+			$role = get_role( $role_name );
+			if ( $role && $role->has_cap( self::CAP_REPORTS ) ) {
+				$role->remove_cap( self::CAP_REPORTS );
+			}
+		}
+		update_option( 'wpel_caps_v3', 1, false );
+	}
+
 	/** Administrators always hold every plugin capability, including after updates. */
 	public static function ensure_caps() {
 		$role = get_role( 'administrator' );
@@ -134,6 +163,7 @@ class WPEL_DB {
 		}
 		delete_option( 'wpel_caps_installed' );
 		delete_option( 'wpel_caps_v2' );
+		delete_option( 'wpel_caps_v3' );
 	}
 
 	public static function install() {

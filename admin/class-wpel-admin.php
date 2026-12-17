@@ -387,7 +387,12 @@ class WPEL_Admin {
 	public static function handle_save_settings() {
 		$was_on   = (int) WPEL_Settings::get( 'uninstall_delete' );
 		$was_own  = (int) WPEL_Settings::get( 'restrict_own' );
+		$was_dup  = (int) WPEL_Settings::get( 'block_duplicates' ) . '/' . (int) WPEL_Settings::get( 'duplicate_match_name' );
 		$settings = WPEL_Settings::sanitize( self::posted() );
+		$now_dup  = (int) $settings['block_duplicates'] . '/' . (int) $settings['duplicate_match_name'];
+		if ( $now_dup !== $was_dup ) {
+			WPEL_Audit::log( 'duplicates_setting', 'settings', 0, 'Block duplicate sign-ups: ' . ( $settings['block_duplicates'] ? 'on' : 'off' ) . '; match on name: ' . ( $settings['duplicate_match_name'] ? 'on' : 'off' ) );
+		}
 		if ( (int) $settings['restrict_own'] !== $was_own ) {
 			WPEL_Audit::log( $settings['restrict_own'] ? 'restrict_own_on' : 'restrict_own_off', 'settings', 0, 'Authors, Contributors and Event List Managers limited to their own campaigns: ' . ( $settings['restrict_own'] ? 'on' : 'off' ) );
 		}

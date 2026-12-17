@@ -178,4 +178,26 @@ $evil = 'https://evil.test/';
 wpel_check( $evil === WPEL_Role::login_redirect( $evil, $evil, $mgr ), 'the plugin never builds a URL from the request (WordPress validates it)' );
 wpel_check( $list === WPEL_Role::login_redirect( $dash, array( 'x' ), $mgr ), 'a non-string request value is treated as none' );
 
+/* ---------------- 1.6.0: wpel_reports only for Administrators and Event List Managers. */
+$GLOBALS['wpel_t']['options'] = array();
+$GLOBALS['wpel_roles']        = array(
+	'administrator'  => new WPEL_Fake_Role( 'administrator', array( 'wpel_manage' => true, 'wpel_reports' => true, 'wpel_manage_all' => true ) ),
+	'editor'         => new WPEL_Fake_Role( 'editor', array( 'edit_posts' => true, 'wpel_manage' => true, 'wpel_reports' => true, 'wpel_manage_all' => true ) ),
+	'author'         => new WPEL_Fake_Role( 'author', array( 'edit_posts' => true, 'wpel_manage' => true, 'wpel_reports' => true ) ),
+	'contributor'    => new WPEL_Fake_Role( 'contributor', array( 'edit_posts' => true, 'wpel_manage' => true, 'wpel_reports' => true ) ),
+	WPEL_Role::ROLE  => new WPEL_Fake_Role( WPEL_Role::ROLE, WPEL_Role::caps() ),
+);
+WPEL_DB::install_caps_v3();
+foreach ( array( 'editor', 'author', 'contributor' ) as $r ) {
+	wpel_check( ! get_role( $r )->has_cap( 'wpel_reports' ), "upgrade: $r loses wpel_reports" );
+	wpel_check( get_role( $r )->has_cap( 'wpel_manage' ), "upgrade: $r keeps wpel_manage" );
+}
+wpel_check( get_role( 'editor' )->has_cap( 'wpel_manage_all' ), 'upgrade: editor keeps wpel_manage_all' );
+wpel_check( get_role( 'administrator' )->has_cap( 'wpel_reports' ), 'upgrade: administrator keeps wpel_reports' );
+wpel_check( get_role( WPEL_Role::ROLE )->has_cap( 'wpel_reports' ), 'upgrade: Event List Manager keeps wpel_reports' );
+wpel_check( 1 === get_option( 'wpel_caps_v3' ), 'upgrade: runs once (option recorded)' );
+get_role( 'editor' )->add_cap( 'wpel_reports' ); // An administrator grants it back with a role editor.
+WPEL_DB::install_caps_v3();
+wpel_check( get_role( 'editor' )->has_cap( 'wpel_reports' ), 'upgrade: a later grant by an administrator is not undone' );
+
 wpel_done();

@@ -123,6 +123,15 @@ $wpel_cur_tpl   = $wpel_pid ? WPEL_Pages::current_template( $wpel_pid ) : ( '' !
 				<p class="description"><?php esc_html_e( 'Fields that are not required are still shown, as optional.', 'wp-event-list' ); ?></p>
 			</td>
 		</tr>
+		<tr>
+			<th scope="row"><?php esc_html_e( 'Duplicate sign-ups', 'wp-event-list' ); ?></th>
+			<td>
+				<label><input type="checkbox" name="wpel[block_duplicates]" value="1" <?php checked( $wpel_s['block_duplicates'], 1 ); ?>> <?php esc_html_e( 'Block duplicate sign-ups (recommended)', 'wp-event-list' ); ?></label>
+				<p class="description"><?php esc_html_e( 'One person may sign up to attend an event once, and sign up for each item once (they can still sign up for different items). The same email address, phone number or logged-in account counts as the same person. Cancelled sign-ups do not count. The visitor is told they are already signed up, without saying which detail matched; each attempt counts towards the per-visitor limit below and is noted in Recent activity without any personal details.', 'wp-event-list' ); ?></p>
+				<label><input type="checkbox" name="wpel[duplicate_match_name]" value="1" <?php checked( $wpel_s['duplicate_match_name'], 1 ); ?>> <?php esc_html_e( 'Also treat the same name as the same person', 'wp-event-list' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Off by default. Catches people who change their email or phone to sign up again, but two different people with the same name will be blocked, and anyone could find out whether a named person has signed up by trying to sign up as them. Requiring an email address or phone number above is the better way to catch repeats.', 'wp-event-list' ); ?></p>
+			</td>
+		</tr>
 	</table>
 
 	<h2><?php esc_html_e( 'Who manages which campaign', 'wp-event-list' ); ?></h2>
@@ -191,7 +200,7 @@ $wpel_cur_tpl   = $wpel_pid ? WPEL_Pages::current_template( $wpel_pid ) : ( '' !
 </form>
 
 <h2><?php esc_html_e( 'Who can do what', 'wp-event-list' ); ?></h2>
-<p class="description"><?php esc_html_e( 'Administrators, Editors, Authors, Contributors and Event List Managers can maintain campaigns and their items (capability wpel_manage) and open the reservations report, which shows names, emails and phone numbers (wpel_reports). Event List Manager is this plugin\'s own role for people who run lists but must not post or edit anything else on the website: it has no access to Posts, Pages, Media or Comments, not even drafts. Give it under Users. Administrators and Editors also hold wpel_manage_all: they always see every campaign and can change the owner of a campaign. With "Own campaigns only" on, everyone else sees only the campaigns they own. These settings are for Administrators only. Subscribers can only reserve. Change who holds a capability with any role editor plugin.', 'wp-event-list' ); ?></p>
+<p class="description"><?php esc_html_e( 'Administrators, Editors, Authors, Contributors and Event List Managers can maintain campaigns and their items (capability wpel_manage). Only Administrators and Event List Managers can open the Reservations and Attendees reports and the check-in sheet, which show names, emails and phone numbers (wpel_reports). The public Event List page never shows who signed up: only each item and the quantity left. Event List Manager is this plugin\'s own role for people who run lists but must not post or edit anything else on the website: it has no access to Posts, Pages, Media or Comments, not even drafts. Give it under Users. Administrators and Editors also hold wpel_manage_all: they always see every campaign and can change the owner of a campaign. With "Own campaigns only" on, everyone else sees only the campaigns they own. These settings are for Administrators only. Subscribers can only reserve. Change who holds a capability with any role editor plugin.', 'wp-event-list' ); ?></p>
 
 <h2><?php esc_html_e( 'Recent activity', 'wp-event-list' ); ?></h2>
 <table class="widefat striped">
