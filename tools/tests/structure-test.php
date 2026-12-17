@@ -24,7 +24,7 @@ $dirs  = array();
 $it    = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::SELF_FIRST );
 foreach ( $it as $f ) {
 	$rel = substr( $f->getPathname(), strlen( $root ) + 1 );
-	if ( preg_match( '#^(\.git|tools)(/|$)#', $rel ) || in_array( $rel, array( '.gitignore', '.gitattributes' ), true ) ) {
+	if ( preg_match( '#^(\.git|\.github|tools|vendor)(/|$)#', $rel ) || in_array( $rel, array( '.gitignore', '.gitattributes', 'composer.json', 'composer.lock', 'phpcs.xml.dist', 'phpcs.xml' ), true ) ) {
 		continue;
 	}
 	if ( $f->isDir() ) {

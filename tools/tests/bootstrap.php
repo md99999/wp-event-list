@@ -217,6 +217,9 @@ class WP_Error {
 		}
 		return $out;
 	}
+	public function get_error_codes() {
+		return array_keys( $this->errors );
+	}
 	public function get_error_code() {
 		$k = array_keys( $this->errors );
 		return $k ? $k[0] : '';

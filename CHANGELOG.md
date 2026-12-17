@@ -2,6 +2,17 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Automated checks** (`.github/workflows/checks.yml`) on every pull request and push to `main`: syntax and the full test suite on PHP 7.4 to 8.3, PHPCS with the WordPress security sniffs and PHP 7.4 compatibility (`composer.json`, `phpcs.xml.dist`), and the official Plugin Check on the built zip in strict mode. Read-only token, no secrets, actions pinned to commit SHAs. See README *Automated checks*.
+
+### Fixed
+
+- `reserve-test.php` crashed on PHP 7.4 and 8.0 (it read a private property by reflection, which needs PHP 8.1). It now uses `WP_Error::get_error_codes()`, added to the test stub as in WordPress core. No plugin code changed.
+- The build script and `structure-test.php` now also leave out `composer.json`, `composer.lock`, `phpcs.xml.dist` and `vendor/`, so development tooling never ends up in a release zip.
+
 ## [1.6.0] - 2026-12-17
 
 ### Security

@@ -1,0 +1,83 @@
+<?xml version="1.0"?>
+<!--
+	PHPCS ruleset for WP Event List: the WordPress Coding Standards security
+	sniffs plus PHP version compatibility. Development-only: left out of the
+	release zip. Run it with:  composer install && vendor/bin/phpcs
+
+	Formatting sniffs are deliberately not enabled. This ruleset fails the build
+	on anything that can turn into a vulnerability: unescaped output, unchecked
+	or unsanitized request input, missing nonces, unprepared SQL, dangerous PHP
+	functions, and code that does not run on the supported PHP versions.
+-->
+<ruleset name="WP Event List security">
+	<description>WordPress security sniffs and PHP 7.4+ compatibility for WP Event List.</description>
+
+	<file>.</file>
+
+	<!-- Third-party and development files. tools/ is CLI-only, never shipped, and
+	     covered by tools/tests/structure-test.php instead. -->
+	<exclude-pattern>/vendor/*</exclude-pattern>
+	<exclude-pattern>/node_modules/*</exclude-pattern>
+	<exclude-pattern>/tools/*</exclude-pattern>
+	<exclude-pattern>/build/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="basepath" value="."/>
+	<arg name="colors"/>
+	<arg name="parallel" value="8"/>
+	<arg value="sp"/>
+
+	<!-- Warnings fail the build too, so nothing is quietly waved through. -->
+	<config name="ignore_warnings_on_exit" value="0"/>
+
+	<!-- Standards paths are set here, so composer needs no plugin to register
+	     them and CI can install with plugins and scripts turned off. -->
+	<config name="installed_paths" value="vendor/wp-coding-standards/wpcs,vendor/phpcsstandards/phpcsutils,vendor/phpcsstandards/phpcsextra,vendor/phpcompatibility/php-compatibility,vendor/phpcompatibility/phpcompatibility-paragonie,vendor/phpcompatibility/phpcompatibility-wp"/>
+	<config name="minimum_wp_version" value="6.0"/>
+	<config name="testVersion" value="7.4-"/>
+
+	<!-- Output escaping, input validation and sanitization, nonces, capabilities. -->
+	<rule ref="WordPress.Security"/>
+
+	<!-- SQL injection. -->
+	<rule ref="WordPress.DB.PreparedSQL"/>
+	<rule ref="WordPress.DB.PreparedSQLPlaceholders"/>
+	<rule ref="WordPress.DB.RestrictedClasses"/>
+	<rule ref="WordPress.DB.RestrictedFunctions"/>
+
+	<!-- Dangerous or debug-only PHP. -->
+	<rule ref="WordPress.PHP.RestrictedPHPFunctions"/>
+	<rule ref="WordPress.PHP.DiscouragedPHPFunctions">
+		<properties>
+			<property name="exclude" type="array">
+				<element value="runtime_configuration"/>
+			</property>
+		</properties>
+	</rule>
+	<rule ref="WordPress.PHP.DevelopmentFunctions"/>
+	<rule ref="WordPress.PHP.DontExtract"/>
+	<rule ref="WordPress.PHP.IniSet"/>
+	<rule ref="WordPress.PHP.NoSilencedErrors"/>
+	<rule ref="WordPress.PHP.StrictInArray"/>
+	<rule ref="Squiz.PHP.Eval"/>
+	<rule ref="Generic.PHP.BacktickOperator"/>
+	<rule ref="Generic.PHP.DisallowShortOpenTag"/>
+
+	<!-- Overwriting WordPress globals, unprefixed globals, unsafe WP calls. -->
+	<rule ref="WordPress.WP.GlobalVariablesOverride"/>
+	<rule ref="WordPress.WP.DiscouragedFunctions"/>
+	<rule ref="WordPress.WP.DeprecatedFunctions"/>
+	<rule ref="WordPress.WP.DeprecatedClasses"/>
+	<rule ref="WordPress.WP.DeprecatedParameters"/>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="wpel"/>
+				<element value="WPEL"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- PHP 7.4 and newer: the plugin's Requires PHP. -->
+	<rule ref="PHPCompatibilityWP"/>
+</ruleset>

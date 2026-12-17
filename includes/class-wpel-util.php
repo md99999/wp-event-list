@@ -217,12 +217,12 @@ class WPEL_Util {
 
 	/** Read a POST field (callers verify the nonce first). */
 	public static function post( $key, $default = '' ) {
-		return isset( $_POST[ $key ] ) ? $_POST[ $key ] : $default; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- raw; every caller validates.
+		return isset( $_POST[ $key ] ) ? $_POST[ $key ] : $default; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- raw; every caller validates, and the sanitizers (WPEL_Util::text/textarea, WPEL_Input::line) unslash once.
 	}
 
 	/** Read a GET field. */
 	public static function get( $key, $default = '' ) {
-		return isset( $_GET[ $key ] ) ? $_GET[ $key ] : $default; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- raw; every caller validates.
+		return isset( $_GET[ $key ] ) ? $_GET[ $key ] : $default; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- raw; every caller validates, and the sanitizers (WPEL_Util::text/textarea, WPEL_Input::line) unslash once.
 	}
 
 	/** Is this a POST request? */

@@ -449,7 +449,7 @@ class WPEL_Health {
 				'timeout'             => 5,
 				'redirection'         => 3, // Follow http -> https so a redirect does not look like a refusal.
 				'limit_response_size' => 2048,
-				'sslverify'           => apply_filters( 'https_local_ssl_verify', false ), // WordPress core's own setting for loopback requests.
+				'sslverify'           => apply_filters( 'https_local_ssl_verify', false ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core's own filter for loopback requests.
 				'user-agent'          => 'WPEventList/' . WPEL_VERSION . ' health-check',
 				'headers'             => array( 'Cache-Control' => 'no-cache' ),
 			)
