@@ -429,6 +429,17 @@ class WPEL_Test_WPDB {
 			}
 			return $r;
 		}
+		if ( 0 === strpos( $sql, 'SELECT r.*, i.name AS item_name, e.title AS event_title, e.event_start, e.location FROM wp_wpel_reservations r' ) ) {
+			$r = isset( $this->t['reservations'][ $a[0] ] ) ? clone $this->t['reservations'][ $a[0] ] : null;
+			if ( $r ) {
+				$e              = $this->t['events'][ $r->event_id ];
+				$r->item_name   = $this->t['items'][ $r->item_id ]->name;
+				$r->event_title = $e->title;
+				$r->event_start = $e->event_start;
+				$r->location    = $e->location;
+			}
+			return $r;
+		}
 		throw new LogicException( 'Unknown get_row: ' . $sql );
 	}
 	public function insert( $table, array $data, $formats = null ) {

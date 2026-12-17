@@ -555,6 +555,100 @@ $o2 = wpel_submit( 'attend', $ev, array( 'wpel_email' => 'a2@example.com', 'wpel
 $o3 = wpel_submit( 'attend', $ev, array( 'wpel_email' => 'a3@example.com', 'wpel_phone' => '555-000-0003' ) );
 wpel_check( null !== $o1['redirect'] && null !== $o2['redirect'] && null === $o3['redirect'] && 2 === count( $db()->t['attendees'] ), 'entry limit: 2 per hour accepted, the 3rd refused and not stored' );
 
+/* ================= Round trip: what the visitor typed is exactly what is stored. */
+// WordPress adds slashes to $_POST, so the form values are slashed here as a live site would send them.
+$slash = function ( array $f ) {
+	return array_map(
+		function ( $v ) {
+			return is_string( $v ) ? addslashes( $v ) : $v;
+		},
+		$f
+	);
+};
+$res_keys = array( 'id', 'item_id', 'event_id', 'qty', 'name', 'email', 'phone', 'user_id', 'confirmation', 'status', 'consent_at', 'created_at' );
+$att_keys = array( 'id', 'event_id', 'party_size', 'name', 'email', 'phone', 'user_id', 'confirmation', 'status', 'consent_at', 'created_at' );
+$now      = $GLOBALS['wpel_t']['now'];
+$cases    = array(
+	'plain'                     => array( array( 'Pat Doe', 'pat@example.com', '(555) 123-4567' ), array( 'Pat Doe', 'pat@example.com', '(555) 123-4567' ) ),
+	'apostrophe and accents'    => array( array( "Zoë O'Brien-Ñúñez", 'zoe@example.com', '+44 20 7946 0958' ), array( "Zoë O'Brien-Ñúñez", 'zoe@example.com', '+44 20 7946 0958' ) ),
+	'spaces trimmed'            => array( array( "  Pat Doe \t", '  pat@example.com ', ' 555-123-4567 ' ), array( 'Pat Doe', 'pat@example.com', '555-123-4567' ) ),
+	'email lower-cased'         => array( array( 'Pat Doe', 'Pat.Doe@Example.COM', '555-123-4567 x12' ), array( 'Pat Doe', 'pat.doe@example.com', '555-123-4567 x12' ) ),
+	'longest values kept whole' => array( array( str_repeat( 'é', 100 ), str_repeat( 'a', 64 ) . '@' . str_repeat( 'b', 31 ) . '.com', '+1 (555) 123-4567 ext. 123456' ), array( str_repeat( 'é', 100 ), str_repeat( 'a', 64 ) . '@' . str_repeat( 'b', 31 ) . '.com', '+1 (555) 123-4567 ext. 123456' ) ),
+	'control characters removed' => array( array( "Pat\x00 Doe\x07", 'pat@example.com', '555-123-4567' ), array( 'Pat Doe', 'pat@example.com', '555-123-4567' ) ),
+);
+foreach ( $cases as $label => $case ) {
+	list( $in, $want ) = $case;
+	$typed             = array( 'wpel_name' => $in[0], 'wpel_email' => $in[1], 'wpel_phone' => $in[2] );
+
+	// Item reservation.
+	wpel_fresh();
+	$ev   = $db()->add_event( array( 'max_per_reservation' => 5 ) );
+	$item = $db()->add_item( $ev, 10, 0 );
+	$o    = wpel_submit( 'reserve', $item, $slash( $typed + array( 'wpel_qty' => '3' ) ) );
+	$row  = $db()->t['reservations'][1] ?? null;
+	wpel_check( null !== $o['redirect'] && 1 === $db()->reservation_count() && null !== $row, "round trip ($label): reservation saved" );
+	if ( $row ) {
+		wpel_check( $want[0] === $row->name, "round trip ($label): stored name is exactly " . substr( var_export( $want[0], true ), 0, 30 ) );
+		wpel_check( $want[1] === $row->email, "round trip ($label): stored email is exactly what was typed (normalised)" );
+		wpel_check( $want[2] === $row->phone, "round trip ($label): stored phone is exactly what was typed (trimmed)" );
+		wpel_check( WPEL_Util::len( $want[0] ) === WPEL_Util::len( $row->name ) && strlen( $want[1] ) === strlen( $row->email ) && strlen( $want[2] ) === strlen( $row->phone ), "round trip ($label): nothing truncated" );
+		wpel_check( $item === $row->item_id && $ev === $row->event_id && 3 === $row->qty && 0 === $row->user_id, "round trip ($label): item, campaign, quantity 3 and visitor (user 0) stored" );
+		wpel_check( 'active' === $row->status && $now === $row->consent_at && $now === $row->created_at, "round trip ($label): active, consent and created time recorded" );
+		wpel_check( 1 === preg_match( '/\A[A-HJ-NP-Z2-9]{10}\z/', $row->confirmation ), "round trip ($label): 10-character confirmation code" );
+		wpel_check( $res_keys === array_keys( get_object_vars( $row ) ), "round trip ($label): no extra column stored" );
+		wpel_check( 3 === $db()->reserved( $item ) && 7 === WPEL_Data::remaining( WPEL_Data::item( $item ) ), "round trip ($label): item count matches the stored quantity" );
+		$tok = substr( $o['redirect'], strpos( $o['redirect'], 'wpel_done=' ) + 10, 32 );
+		$got = WPEL_Reservations::get( (int) get_transient( 'wpel_conf_' . $tok ) );
+		wpel_check( $got && $got->confirmation === $row->confirmation && $got->qty === $row->qty, "round trip ($label): the confirmation page reads back the same reservation" );
+	}
+
+	// Sign up to Attend.
+	wpel_fresh();
+	$ev  = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+	$o   = wpel_submit( 'attend', $ev, $slash( $typed + array( 'wpel_party' => '4' ) ) );
+	$row = $db()->t['attendees'][1] ?? null;
+	wpel_check( null !== $o['redirect'] && null !== $row, "round trip ($label): attendance saved" );
+	if ( $row ) {
+		wpel_check( $want[0] === $row->name && $want[1] === $row->email && $want[2] === $row->phone, "round trip ($label): attendee name, email and phone stored exactly" );
+		wpel_check( $ev === $row->event_id && 4 === $row->party_size && 0 === $row->user_id && 'active' === $row->status, "round trip ($label): campaign, party of 4, visitor, active" );
+		wpel_check( $att_keys === array_keys( get_object_vars( $row ) ), "round trip ($label): no extra attendee column stored" );
+		wpel_check( 4 === WPEL_Attendees::headcount( $ev ), "round trip ($label): headcount matches the stored party" );
+		$tok = substr( $o['redirect'], strpos( $o['redirect'], 'wpel_attended=' ) + 14, 32 );
+		$got = WPEL_Attendees::get( (int) get_transient( 'wpel_aconf_' . $tok ) );
+		wpel_check( $got && $got->confirmation === $row->confirmation && 4 === (int) $got->party_size, "round trip ($label): the confirmation page reads back the same sign-up" );
+	}
+}
+
+// Item + "I'm also attending": both rows carry the same person, each their own code.
+wpel_fresh();
+$ev   = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+$item = $db()->add_item( $ev, 10, 0 );
+$GLOBALS['wpel_t']['user'] = 21;
+$o   = wpel_submit( 'reserve', $item, $slash( array( 'wpel_name' => "Pat O'Doe", 'wpel_also_attend' => '1', 'wpel_party' => '3' ) ) );
+$GLOBALS['wpel_t']['user'] = 0;
+$r   = $db()->t['reservations'][1] ?? null;
+$a   = $db()->t['attendees'][1] ?? null;
+wpel_check( null !== $o['redirect'] && $r && $a, 'round trip (also attending): both rows saved' );
+if ( $r && $a ) {
+	wpel_check( "Pat O'Doe" === $r->name && $r->name === $a->name && $r->email === $a->email && $r->phone === $a->phone, 'round trip (also attending): same name, email and phone in both rows' );
+	wpel_check( 21 === (int) $r->user_id && 21 === (int) $a->user_id, 'round trip (also attending): logged-in account stored in both rows' );
+	wpel_check( 3 === $a->party_size && 1 === $r->qty && $r->confirmation !== $a->confirmation, 'round trip (also attending): party 3, quantity 1, two different codes' );
+}
+
+// Optional fields left blank are stored blank, not guessed.
+wpel_fresh( array( 'require_email' => 0, 'require_phone' => 0 ) );
+$ev = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+$o  = wpel_submit( 'attend', $ev, array( 'wpel_email' => '', 'wpel_phone' => '   ' ) );
+$a  = $db()->t['attendees'][1] ?? null;
+wpel_check( null !== $o['redirect'] && $a && '' === $a->email && '' === $a->phone, 'round trip: optional email and phone left blank are stored as empty' );
+
+// The form's limits match the database columns, so nothing can be cut off on save.
+$schema = (string) file_get_contents( WPEL_DIR . 'includes/class-wpel-db.php' );
+foreach ( array( 'name' => WPEL_Input::NAME_MAX, 'email' => WPEL_Input::EMAIL_MAX, 'phone' => WPEL_Input::PHONE_MAX ) as $col => $max ) {
+	$ok = preg_match_all( '/^\s*' . $col . ' varchar\((\d+)\)/m', $schema, $m ) >= 2 && min( array_map( 'intval', $m[1] ) ) >= $max;
+	wpel_check( $ok, "schema: every $col column (varchar " . implode( ', ', $m[1] ) . ") holds the full $max-character form limit" );
+}
+
 /* ======================================== Repeats count towards the rate limit. */
 wpel_fresh( array( 'rate_limit' => 3 ) );
 $ev = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
