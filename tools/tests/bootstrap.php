@@ -247,6 +247,13 @@ class WPEL_Test_WPDB {
 	);
 	public $fail_insert = array(); // Table names whose next insert fails.
 	public $log         = array(); // Every statement run, for assertions.
+	public $locks       = array(); // Campaign ids locked FOR UPDATE (1.6.0).
+	public $fail_lock   = false;   // Next FOR UPDATE fails like a lost connection or lock wait timeout (1.6.0).
+	public $fail_attend_insert = false; // Next attendee INSERT ... SELECT fails (1.6.0).
+	public $dup_scans   = array(); // Tables scanned for duplicates (1.6.0).
+	public function in_transaction() {
+		return null !== $this->snapshot;
+	}
 	private $snapshot   = null;
 
 	private function name( $table ) {
@@ -306,6 +313,10 @@ class WPEL_Test_WPDB {
 		}
 		// Sign up to Attend: INSERT ... SELECT, conditional on the campaign row.
 		if ( 0 === strpos( $sql, 'INSERT INTO wp_wpel_attendees' ) ) {
+			if ( $this->fail_attend_insert ) {
+				$this->fail_attend_insert = false;
+				return false;
+			}
 			list( $party, $name, $email, $phone, $user, $code, $consent, $created, $eid, $party2, $now_open, $now_close ) = $a;
 			$e = isset( $this->t['events'][ $eid ] ) ? $this->t['events'][ $eid ] : null;
 			if ( ! $e || 'open' !== $e->status || 1 !== (int) $e->rsvp_enabled || ! ( $party2 <= (int) $e->rsvp_max )
@@ -459,6 +470,7 @@ class WPEL_Test_WPDB {
 	}
 	public function get_results( $q ) {
 		list( $sql, $a ) = $q;
+		$this->log[]     = $sql;
 		$sql             = preg_replace( '/\s+/', ' ', $sql );
 		if ( preg_match( '/^SELECT \* FROM wp_wpel_items WHERE event_id = %d ORDER BY sort_order ASC, id ASC LIMIT 1000$/', $sql ) ) {
 			$rows = array_values(
@@ -482,10 +494,22 @@ class WPEL_Test_WPDB {
 				$rows
 			);
 		}
+		// 1.6.0 duplicate checks: active rows for one campaign (attendees) or item (reservations).
+		if ( preg_match( "/^SELECT name, email, phone, user_id FROM wp_wpel_(attendees|reservations) WHERE (event_id|item_id) = %d AND status = 'active' LIMIT %d$/", $sql, $m ) ) {
+			$this->dup_scans[] = $m[1];
+			$out = array();
+			foreach ( $this->t[ $m[1] ] as $r ) {
+				if ( (int) $r->{$m[2]} === (int) $a[0] && 'active' === $r->status ) {
+					$out[] = (object) array( 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone, 'user_id' => $r->user_id );
+				}
+			}
+			return array_slice( $out, 0, (int) $a[1] );
+		}
 		throw new LogicException( 'Unknown get_results: ' . $sql );
 	}
 	public function get_var( $q ) {
 		list( $sql, $a ) = $q;
+		$this->log[]     = $sql;
 		$sql             = preg_replace( '/\s+/', ' ', $sql );
 		if ( preg_match( '/^SELECT COUNT\(\*\) FROM wp_wpel_(reservations|attendees) WHERE event_id = %d$/', $sql, $m ) ) {
 			$n = 0;
@@ -500,6 +524,18 @@ class WPEL_Test_WPDB {
 				$n += ( (int) $r->event_id === (int) $a[0] && 'active' === $r->status ) ? (int) $r->party_size : 0;
 			}
 			return (string) $n;
+		}
+		// 1.6.0: campaign row lock taken before a duplicate check. Must run inside a transaction.
+		if ( 'SELECT id FROM wp_wpel_events WHERE id = %d FOR UPDATE' === $sql ) {
+			if ( null === $this->snapshot ) {
+				throw new LogicException( 'FOR UPDATE outside a transaction' );
+			}
+			if ( $this->fail_lock ) {
+				$this->fail_lock = false;
+				return null; // $wpdb->get_var() gives null on a database error.
+			}
+			$this->locks[] = (int) $a[0];
+			return isset( $this->t['events'][ $a[0] ] ) ? (string) $a[0] : null;
 		}
 		throw new LogicException( 'Unknown get_var: ' . $sql );
 	}
@@ -572,10 +608,12 @@ function wpel_reset( array $settings = array() ) {
 	$GLOBALS['wpel_t']['transients']    = array();
 	$GLOBALS['wpel_t']['filters']       = array();
 	// The scenarios use a saved site maximum of 10 unless they say otherwise (a fresh install defaults to 1).
-	$GLOBALS['wpel_t']['options']       = array( 'wpel_settings' => array_merge( array( 'max_per_reservation' => 10 ), $settings ) );
+	// Duplicate blocking (1.6.0, on by default on a real site) is off here unless a scenario turns it on:
+	// the older scenarios sign the same fixture person up many times on purpose. duplicates-test.php covers it.
+	$GLOBALS['wpel_t']['options']       = array( 'wpel_settings' => array_merge( array( 'max_per_reservation' => 10, 'block_duplicates' => 0 ), $settings ) );
 }
 
-foreach ( array( 'util', 'qty', 'input', 'settings', 'access', 'db', 'data', 'reservations', 'attendees' ) as $wpel_f ) {
+foreach ( array( 'util', 'qty', 'input', 'settings', 'access', 'db', 'data', 'duplicates', 'reservations', 'attendees' ) as $wpel_f ) {
 	require WPEL_DIR . 'includes/class-wpel-' . $wpel_f . '.php';
 }
 

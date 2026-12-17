@@ -73,6 +73,20 @@ class WPEL_Reservations {
 		$now    = WPEL_Util::now();
 
 		$wpdb->query( 'START TRANSACTION' );
+		// 1.6.0: lock the campaign row first (always before the item row, so two
+		// sign-ups can never wait on each other), then refuse a duplicate.
+		if ( ! WPEL_Duplicates::lock_event( (int) $item->event_id ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'wpel_db', __( 'Your reservation could not be saved. Please try again.', 'wp-event-list' ) );
+		}
+		if ( WPEL_Duplicates::reservation_exists( $item_id, $person ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return WPEL_Duplicates::reserve_error();
+		}
+		if ( $party > 0 && WPEL_Duplicates::attendee_exists( (int) $item->event_id, $person ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return WPEL_Duplicates::also_attend_error();
+		}
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from the whitelist.
 		$rows = $wpdb->query(
 			$wpdb->prepare(

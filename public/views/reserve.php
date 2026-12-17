@@ -44,8 +44,8 @@ $wpel_req_p  = (bool) WPEL_Settings::get( 'require_phone' );
 				<?php endif; ?>
 				<p>
 					<?php
-					/* translators: 1: still needed, 2: total needed */
-					echo esc_html( sprintf( __( 'Still needed: %1$s of %2$s', 'wp-event-list' ), number_format_i18n( WPEL_Data::remaining( $wpel_item ) ), number_format_i18n( (int) $wpel_item->qty_needed ) ) );
+					/* translators: %s: quantity still needed */
+					echo esc_html( sprintf( __( 'Quantity left: %s', 'wp-event-list' ), number_format_i18n( WPEL_Data::remaining( $wpel_item ) ) ) );
 					?>
 				</p>
 			</div>

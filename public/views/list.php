@@ -104,7 +104,7 @@ foreach ( $wpel_events as $wpel_ev ) :
 							<th scope="col"><?php esc_html_e( 'Item', 'wp-event-list' ); ?></th>
 							<th scope="col"><?php esc_html_e( 'Description', 'wp-event-list' ); ?></th>
 							<th scope="col"><?php esc_html_e( 'Image', 'wp-event-list' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Qty needed', 'wp-event-list' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Qty left', 'wp-event-list' ); ?></th>
 							<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Action', 'wp-event-list' ); ?></span></th>
 						</tr>
 					</thead>
@@ -125,10 +125,8 @@ foreach ( $wpel_events as $wpel_ev ) :
 								<?php endif; ?>
 							</td>
 							<td class="wpel-qty">
-								<?php
-								/* translators: 1: still needed, 2: total needed */
-								echo esc_html( sprintf( __( '%1$s of %2$s', 'wp-event-list' ), number_format_i18n( $wpel_rem ), number_format_i18n( (int) $wpel_it->qty_needed ) ) );
-								?>
+								<?php // 1.6.0: only what is still needed; never who signed up. ?>
+								<?php echo esc_html( number_format_i18n( $wpel_rem ) ); ?>
 							</td>
 							<td class="wpel-action">
 								<?php if ( $wpel_rem < 1 ) : ?>

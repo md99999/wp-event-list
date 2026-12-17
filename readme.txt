@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.5.1
+Stable tag: 1.6.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -20,13 +20,14 @@ WP Event List lets a church, school or club post what an event needs and lets pe
 * **Archive and delete.** Archive finished campaigns to tidy the list; Administrators can then delete them permanently, with their reservations, after downloading a CSV copy.
 * **Event summary.** With several campaigns running, the Event List page lists them first, each with a thumbnail, date, place, how much is still needed and a View items button. With just one, its items show straight away.
 * **Campaign owners.** Each campaign belongs to whoever created it; Administrators and Editors can reassign it. An optional setting restricts Authors, Contributors and Event List Managers to their own campaigns, for when different groups run different events.
-* **Public list.** Each campaign's list is a numbered table showing #, Item, Description, Image and Qty needed. Each item has a Reserve button, which becomes a disabled "All Reserved" once the item is taken.
+* **Public list.** Each campaign's list is a numbered table showing #, Item, Description, Image and Qty left. It never shows who signed up. Each item has a Reserve button, which becomes a disabled "All Reserved" once the item is taken.
 * **Sign up to Attend.** Optional per campaign: people say they are coming and how many, without bringing anything. A campaign can be attend-only. A printable check-in sheet has an Attended box for each person.
 * **Simple sign-up.** People reserve with their name, email and phone and tick a consent box. They then see a confirmation code. Logging in is optional, and you choose in Settings whether to require it.
 * **Clear messages.** The list shows when sign-ups open and when they have closed. It shows "All items have been accounted for at this time" for a fully reserved campaign, and "There are no active events at this time" when nothing is listed.
 * **Event List page.** The page is created for you on activation. Settings shows it, and every campaign's shortcode.
 * **Reservations report.** Filter the reservations, cancel one to make its quantity available again, and export to CSV.
-* **Roles.** Administrators, Editors, Authors and Contributors can maintain the lists and see the report. The plugin's own **Event List Manager** role can do the same but cannot post or edit anything else on the website: no Posts, Pages, Media or Comments, not even drafts. Optionally, Authors, Contributors and Event List Managers see only their own campaigns. Only administrators can change Settings.
+* **Duplicate sign-ups blocked.** One sign-up to attend per person per event, and one per person per item, enforced on the server.
+* **Roles.** Administrators, Editors, Authors and Contributors can maintain the lists. Only Administrators and Event List Managers can see the reports with names, emails and phone numbers. The plugin's own **Event List Manager** role can do the same but cannot post or edit anything else on the website: no Posts, Pages, Media or Comments, not even drafts. Optionally, Authors, Contributors and Event List Managers see only their own campaigns. Only administrators can change Settings.
 * **Privacy.** WordPress personal-data export and erase both work. Every consent box adds "I have read and agreed to the privacy policy.", linked to your Privacy Policy page. Keep a privacy and cookie policy that says event registrations may ask for name, email and phone for the purposes of the event.
 
 = Security =
@@ -87,6 +88,12 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.6.0 =
+* Blocks duplicate sign-ups: one Sign up to Attend per person per event and one reservation per person per item, matched on email, phone or account. A repeat changes nothing and the visitor is told they are already signed up.
+* Public pages never show names, emails or phone numbers: the list shows each item and the quantity left, and confirmations no longer repeat the name.
+* Reports (names, emails, phones) are now for Administrators and Event List Managers only.
+* The Submit button is disabled after the first click.
+
 = 1.5.1 =
 * Stronger bot checks on the Sign Up and Sign up to Attend forms: the form time stamp is now signed with HMAC-SHA256 using your site's nonce salt, and a form is accepted from 3 seconds to 1 hour after it was shown. Bot refusals show one generic message and are logged.
 
@@ -137,6 +144,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+Blocks duplicate sign-ups and keeps names off public pages. Editors, Authors and Contributors lose access to the reports (names, emails, phones) on update; grant wpel_reports back with a role editor if needed. Database version 6, no table changes.
 
 = 1.5.1 =
 Hardens the public forms' bot checks. A form left open since before the update, or for more than an hour, needs to be filled in again. No database changes.

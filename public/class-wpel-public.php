@@ -253,6 +253,7 @@ class WPEL_Public {
 			$party
 		);
 		if ( is_wp_error( $result ) ) {
+			self::log_duplicate( $result, 'reserve', $item_id );
 			$values['qty'] = '';
 			$fail( $result->get_error_messages() );
 			return;
@@ -371,6 +372,7 @@ class WPEL_Public {
 			)
 		);
 		if ( is_wp_error( $result ) ) {
+			self::log_duplicate( $result, 'attend', $event_id );
 			$fail( $result->get_error_messages() );
 			return;
 		}
@@ -411,6 +413,26 @@ class WPEL_Public {
 			WPEL_Audit::log( 'bot_blocked', 'attend' === $form ? 'event' : 'item', (int) $id, 'Blocked a ' . $form . ' submission: ' . $check . ' check failed.' );
 		}
 		return false;
+	}
+
+	/**
+	 * Log a refused duplicate sign-up (1.6.0): fixed text and the record id
+	 * only, never the submitted name, email, phone or IP address. Shares the
+	 * per-visitor cap with the bot log, so repeated probing cannot fill the log.
+	 *
+	 * @param WP_Error $err  Error returned by the data layer.
+	 * @param string   $form 'reserve' or 'attend' (fixed by the caller).
+	 * @param int      $id   Item id (reserve) or campaign id (attend).
+	 */
+	private static function log_duplicate( $err, $form, $id ) {
+		if ( ! is_wp_error( $err ) || WPEL_Duplicates::ERROR_CODE !== $err->get_error_code() ) {
+			return;
+		}
+		if ( WPEL_Util::rate_limited( 'botlog', self::BOT_LOG_LIMIT, HOUR_IN_SECONDS ) ) {
+			return;
+		}
+		$form = 'attend' === $form ? 'attend' : 'reserve';
+		WPEL_Audit::log( 'duplicate_blocked', 'attend' === $form ? 'event' : 'item', (int) $id, 'Blocked a duplicate ' . $form . ' submission.' );
 	}
 
 	/** The one message a visitor sees when any bot check fails. */
@@ -476,6 +498,8 @@ class WPEL_Public {
 		}
 
 		wp_enqueue_style( 'wpel-public', WPEL_URL . 'assets/public.css', array(), WPEL_VERSION );
+		// 1.6.0: one click sends a form once (the server still refuses duplicates on its own).
+		wp_enqueue_script( 'wpel-public', WPEL_URL . 'assets/public.js', array(), WPEL_VERSION, true );
 
 		ob_start();
 		echo '<div class="wpel">';

@@ -2,6 +2,28 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-17
+
+### Security
+
+- **Duplicate sign-ups blocked on the server.** One person may hold one active *Sign up to Attend* per campaign and one active reservation per item (different items are still fine). The same email address (case, a `+tag` and Gmail dots ignored), phone number (formatting, country code and extension ignored) or logged-in account counts as the same person. Cancelled sign-ups never block.
+- The check and the insert run in one transaction that first locks the campaign row (`SELECT ... FOR UPDATE`, always before the item row), so a double click, a replayed request or two identical submissions at the same moment create one sign-up and reduce the quantity left once.
+- A refused repeat changes no row. The visitor is told they are already signed up, without saying which detail matched or echoing any value. Each attempt counts towards the per-visitor rate limit and writes a `duplicate_blocked` audit entry with the record id only (capped per visitor per hour with the bot log).
+- *I'm also attending* on a second item is refused when the person already attends, with a message to untick it.
+- **No personal data on public pages.** The confirmation pages no longer show the name (only campaign, when, item, quantity and confirmation code), so a shared or overheard confirmation link discloses nobody. The list never showed names; it now shows only each item and the quantity left.
+- **Reports for Administrators and Event List Managers only.** `wpel_reports` (Reservations and Attendees reports, check-in sheet, cancel, CSV) is no longer granted to Editor, Author or Contributor on new installs, and is removed from them once on upgrade (`wpel_caps_v3`). They keep `wpel_manage`. An administrator can grant it back with a role editor; it is not removed again.
+
+### Added
+
+- Settings > *Duplicate sign-ups*: **Block duplicate sign-ups** (on by default) and **Also treat the same name as the same person** (off by default: matching on name alone blocks namesakes and would let anyone test whether a named person signed up). Changes are written to the audit log.
+- `assets/public.js`: disables the Submit button after the first click on both public forms (re-enabled when the page is restored with the Back button). Convenience only; the server enforces the rule.
+- New `tools/tests/duplicates-test.php` (281 checks). **Failures and retries:** the database dropping while taking the lock, the reservation or attendance row failing to save (stock given back, both halves of *I'm also attending* rolled back together), and a CAPTCHA service that is down or broken all show a clear *could not be saved / try again* message, never a confirmation, and leave no row behind; the retry then saves exactly once, and a retry after a save whose reply was lost (timeout) is told *already signed up* instead of creating a second row. **Limits at the boundaries** (just below, at and just above): name 99/100/101 characters, email 99/100/101, phone 6/7/8 and 14/15/16 digits and extension length, quantity 0/1/4/5/6 and against the quantity left, party 0/1/3/4/5, entries per visitor per hour, empty or missing selections (no quantity, no party, *I'm also attending* ticked with no number, no or bad item/campaign id), one place left, no places left, closed campaigns. **Duplicates:** a new person signs up; repeats by identical details, changed case, `+tag`, reformatted phone, other name or other quantity are refused with the right message; no row is added or changed and the quantity left and headcount stay the same; unrelated people, other campaigns and other items are untouched; cancelled rows do not block; logged-in accounts; name matching on and off; blocking off; statement order (transaction, lock, check, stock); log content; rate limit; public views hold no names, emails or phones. `role-test.php` gains 11 checks for the capability change.
+
+### Changed
+
+- Public list column *Qty needed* ("3 of 10") is now *Qty left* ("3"); the item form says *Quantity left: 3*.
+- Database version 6 (no table changes), so the capability change runs on update without re-activating.
+
 ## [1.5.1] - 2026-12-07
 
 ### Security

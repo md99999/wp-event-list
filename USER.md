@@ -220,7 +220,7 @@ The Event List page first shows a **card** for each campaign: its picture, name,
 
 ### A campaign's list
 
-Under the event's details is a numbered table with **Item**, **Description**, **Image**, **Qty needed** (shown as *still needed of total*, for example *3 of 10*) and a **Sign Up** button. A fully taken item shows a greyed-out **All Reserved** button.
+Under the event's details is a numbered table with **Item**, **Description**, **Image**, **Qty left** (how many are still needed, for example *3*; nobody's name is ever shown) and a **Sign Up** button. A fully taken item shows a greyed-out **All Reserved** button.
 
 The list may show a message instead of the items:
 
@@ -314,6 +314,8 @@ Permanent delete removes the campaign, its items, its reservations and its atten
 | **Event List page** | Page, layout, shortcodes | Shows the public page, its layout and every campaign's shortcode. See [section 9](#9-showing-the-list-on-your-website). |
 | **Who can reserve** | **Require login** | When ticked, only logged-in users (Subscriber or higher) can sign up. Off by default: visitors only enter their name and contact details. Everyone can still see the list. |
 | **Required details** | **Require an email address** / **Require a phone number** | Name is always required. Fields that are not required are still shown, as optional. |
+| **Duplicate sign-ups** | **Block duplicate sign-ups** | On by default. Each person can sign up to attend an event once, and sign up for each item once (different items are fine). The same email, phone number or logged-in account counts as the same person. A repeat is refused with *"Our records show you are already signed up..."* and changes nothing. If someone's plans change, cancel their sign-up in the report and they can sign up again. |
+| **Duplicate sign-ups** | **Also treat the same name as the same person** | Off by default. Catches people who change their email or phone to sign up again, but blocks two different people with the same name. Requiring an email or phone is usually the better choice. |
 | **Who manages which campaign** | **Own campaigns only** | When ticked, Authors, Contributors and Event List Managers see and change only the campaigns they own, with their sign-ups, reports and CSV exports. Administrators and Editors always see everything. Useful when different groups run different events. |
 | **Quantities and limits** | **Maximum per reservation** | The site default for how much of one item a person can take in one go (1 to 1,000,000). Each campaign can set its own. |
 | | **Reservations per visitor per hour** | Slows down misuse and bots. Default 10; 0 turns it off. Visitors sharing one connection, such as church or school Wi-Fi, share the limit, so raise it for a sign-up evening where many people use the same Wi-Fi. |
@@ -331,9 +333,9 @@ The bottom of the page also shows:
 | Role | Manage campaigns and items | Reports, cancel, CSV, check-in sheet | See every campaign, change owners | Settings |
 | --- | :-: | :-: | :-: | :-: |
 | Administrator | ✓ | ✓ | ✓ | ✓ |
-| Editor | ✓ | ✓ | ✓ | |
-| Author | ✓ | ✓ | own only, when *Own campaigns only* is on | |
-| Contributor | ✓ | ✓ | own only, when *Own campaigns only* is on | |
+| Editor | ✓ | | ✓ | |
+| Author | ✓ | | own only, when *Own campaigns only* is on | |
+| Contributor | ✓ | | own only, when *Own campaigns only* is on | |
 | Event List Manager | ✓ | ✓ | own only, when *Own campaigns only* is on | |
 | Subscriber | | | | |
 
@@ -341,7 +343,7 @@ Subscribers and visitors can only sign up on the website. Only Administrators ca
 
 **Event List Manager** is the plugin's own role, for people who run sign-up lists but should not post or change anything else on the website. They can manage campaigns and items and open the reports, and nothing more: they cannot write posts or pages (not even drafts), upload to the Media Library or moderate comments. After logging in they land on **Event List**. To give someone the role, an Administrator opens **Users**, edits the person (or adds a new user) and picks **Event List Manager** under *Role*. If each manager should see only their own lists, tick **Own campaigns only** in Settings. Managers cannot use **Browse Media Library**, so they paste an image's `https://` address instead.
 
-The reports show people's names, emails and phone numbers. Give WordPress accounts only to people who need them, and give each person the lowest role that lets them do their job. An administrator can narrow who sees the reports with a role editor plugin (details in *README.md*).
+The reports show people's names, emails and phone numbers, so only Administrators and Event List Managers can open them. Nothing on the public website shows who signed up. Give WordPress accounts only to people who need them, and give each person the lowest role that lets them do their job. An administrator can let another role see the reports with a role editor plugin (details in *README.md*).
 
 ## 17. Privacy and personal data
 

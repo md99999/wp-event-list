@@ -27,6 +27,8 @@ class WPEL_Settings {
 			'rate_limit'          => 10, // Reservations per visitor per hour; 0 turns the limit off.
 			'empty_message'       => __( 'All items have been accounted for at this time. Thank you!', 'wp-event-list' ),
 			'none_message'        => __( 'There are no active events at this time.', 'wp-event-list' ),
+			'block_duplicates'    => 1,  // 1.6.0: one active sign-up per person per campaign, and per item.
+			'duplicate_match_name' => 0, // 1.6.0: also treat the same name as the same person (off: see WPEL_Duplicates).
 			'restrict_own'        => 0,  // Authors, Contributors and Event List Managers see only the campaigns they own.
 			'uninstall_delete'    => 0,
 		);
@@ -72,6 +74,8 @@ class WPEL_Settings {
 		$out['require_email'] = empty( $raw['require_email'] ) ? 0 : 1;
 		$out['require_phone'] = empty( $raw['require_phone'] ) ? 0 : 1;
 		$out['restrict_own']  = empty( $raw['restrict_own'] ) ? 0 : 1;
+		$out['block_duplicates']     = empty( $raw['block_duplicates'] ) ? 0 : 1;
+		$out['duplicate_match_name'] = empty( $raw['duplicate_match_name'] ) ? 0 : 1;
 
 		$max = WPEL_Qty::admin_amount( isset( $raw['max_per_reservation'] ) ? $raw['max_per_reservation'] : null );
 		if ( null === $max ) {

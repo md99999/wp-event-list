@@ -82,8 +82,25 @@ class WPEL_Attendees {
 			return new WP_Error( 'wpel_closed', $reason );
 		}
 
+		// 1.6.0: lock the campaign row, then refuse a second active sign-up by the
+		// same person, then insert, all in one transaction (see WPEL_Duplicates).
+		$wpdb->query( 'START TRANSACTION' );
+		if ( ! WPEL_Duplicates::lock_event( $event_id ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'wpel_db', __( 'Your sign-up could not be saved. Please try again.', 'wp-event-list' ) );
+		}
+		if ( WPEL_Duplicates::attendee_exists( $event_id, $person ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return WPEL_Duplicates::attend_error();
+		}
 		$code = WPEL_Util::random_code( 10 );
 		$rows = self::insert_row( $event_id, $party, $person, $code );
+		if ( 1 === $rows ) {
+			$id = (int) $wpdb->insert_id; // Read straight after the insert.
+			$wpdb->query( 'COMMIT' );
+		} else {
+			$wpdb->query( 'ROLLBACK' );
+		}
 		if ( false === $rows ) {
 			return new WP_Error( 'wpel_db', __( 'Your sign-up could not be saved. Please try again.', 'wp-event-list' ) );
 		}
@@ -92,7 +109,6 @@ class WPEL_Attendees {
 			$reason = self::closed_reason( WPEL_Data::event( $event_id ) );
 			return new WP_Error( 'wpel_closed', '' !== $reason ? $reason : __( 'The event changed while you were filling in the form. Please check the number of people and try again.', 'wp-event-list' ) );
 		}
-		$id = (int) $wpdb->insert_id;
 		WPEL_Audit::log( 'attend', 'attendee', $id, 'event ' . $event_id . ' x' . $party );
 		return array(
 			'id'           => $id,

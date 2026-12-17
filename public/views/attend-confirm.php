@@ -1,7 +1,7 @@
 <?php
 /**
  * Sign up to Attend confirmation. Reached only through a random one-time
- * token, and shows no email address or phone number. Every value is escaped here.
+ * token, and shows no name, email address or phone number. Every value is escaped here.
  *
  * Variables: $wpel_att (attendee row with event_title, event_start, location),
  * $wpel_back (campaign URL).
@@ -17,7 +17,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<h2><?php esc_html_e( 'Thank you! You are signed up to attend.', 'wp-event-list' ); ?></h2>
 	<table class="wpel-table wpel-confirm-table">
 		<tbody>
-			<tr><th scope="row"><?php esc_html_e( 'Name', 'wp-event-list' ); ?></th><td><?php echo esc_html( $wpel_att->name ); ?></td></tr>
 			<tr><th scope="row"><?php esc_html_e( 'Event', 'wp-event-list' ); ?></th><td><?php echo esc_html( (string) $wpel_att->event_title ); ?></td></tr>
 			<tr><th scope="row"><?php esc_html_e( 'When', 'wp-event-list' ); ?></th><td><?php echo esc_html( WPEL_Util::fmt_datetime( $wpel_att->event_start ) ); ?><?php echo '' !== (string) $wpel_att->location ? ' &middot; ' . esc_html( $wpel_att->location ) : ''; ?></td></tr>
 			<tr><th scope="row"><?php esc_html_e( 'Number of people', 'wp-event-list' ); ?></th><td><?php echo esc_html( number_format_i18n( (int) $wpel_att->party_size ) ); ?></td></tr>
