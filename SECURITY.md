@@ -76,7 +76,8 @@ This list says what to check. It is not a claim that the code is flawless. Detai
   - Whichever check fails, the visitor sees one generic message and nothing is stored. A `bot_blocked` audit entry records the form kind, record id and which check failed, never the submitted values or IP address, capped at 10 entries per visitor per hour so a flood cannot fill the log.
   - The nonce is checked first, and the bot checks run before any field is validated, so a bot learns nothing from field errors.
 - **Direct access**: every PHP file exits unless WordPress loaded it. Every folder has an `index.php` and deny rules in `.htaccess`. README.md gives the equivalent rules for nginx.
-- **Installation health check**: it warns about a branch-named folder, a second copy, a `.git` folder, unexpected files and files served directly.
+- **Installation health check**: it warns about a branch-named folder, a second copy, a `.git` folder, development files (`.github` workflows, Composer, PHPCS, `tools/`, `vendor/`), unexpected files and files served directly. Its web check requests only fixed, non-PHP paths on the site itself and reports a development file as served only when the answer holds that file's real content.
+- **File uploads**: the plugin has no upload handler of its own. Image and Event Details fields are filled from the WordPress Media Library (`wp.media`, offered only to users with `upload_files`) or typed as an https address, so WordPress core enforces allowed file types, size limits, non-executable storage and permissions. `structure-test.php` fails if upload code, a file field or an upload-rule filter is added.
 - **Uninstall**: data is deleted only after a warning tick and the typed word `DELETE`, checked on the server.
 
 ## If you deploy from a git clone or a GitHub "Download ZIP"

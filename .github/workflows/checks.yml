@@ -152,10 +152,8 @@ jobs:
       #   hidden_files      - the deny-all .htaccess files are deliberate hardening;
       #                       structure-test.php pins exactly which files ship.
       #   unexpected_markdown_file - USER.md is read by the User Guide admin page.
-      #   trademarked_term  - "WP" in the name only matters for a WordPress.org listing.
-      #   outdated_tested_upto_header - readme.txt "Tested up to" is raised by hand
-      #                       after real testing on a new WordPress release, never
-      #                       automatically; it only affects WordPress.org search.
+      #   trademarked_term  - "WP" in the name only matters for a WordPress.org listing,
+      #                       and this plugin is not listed there.
       #   DirectQuery / NoCaching - the plugin's own tables; reservation counts are
       #                       transactional and must never be served from a cache.
       #   UnescapedDBParameter - every hit is a table name from WPEL_DB::table()'s
@@ -172,7 +170,6 @@ jobs:
             hidden_files
             unexpected_markdown_file
             trademarked_term
-            outdated_tested_upto_header
             WordPress.DB.DirectDatabaseQuery.DirectQuery
             WordPress.DB.DirectDatabaseQuery.NoCaching
             PluginCheck.Security.DirectDB.UnescapedDBParameter

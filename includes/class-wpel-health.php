@@ -67,6 +67,27 @@ class WPEL_Health {
 		'wp-event-list.php',
 	);
 
+	/**
+	 * Development-only files and folders in the repository that a release never
+	 * contains: the GitHub Actions workflows, Composer and PHPCS tooling, the
+	 * build script and tests. Each maps to a file the web check may request to
+	 * see whether it is served, and text that file is known to start with, or
+	 * null where nothing safe can be requested (PHP is never requested, so no
+	 * development script is ever run by this check).
+	 */
+	const DEV_FILES = array(
+		'.github/'       => array( '.github/workflows/checks.yml', 'name: Checks' ),
+		'composer.json'  => array( 'composer.json', '"require-dev"' ),
+		'composer.lock'  => array( 'composer.lock', '"content-hash"' ),
+		'phpcs.xml.dist' => array( 'phpcs.xml.dist', '<ruleset' ),
+		'phpcs.xml'      => array( 'phpcs.xml', '<ruleset' ),
+		'vendor/'        => array( 'vendor/composer/installed.json', '"packages"' ),
+		'node_modules/'  => null,
+		'tools/'         => null,
+		'.gitignore'     => array( '.gitignore', '/vendor/' ),
+		'.gitattributes' => array( '.gitattributes', 'export-ignore' ),
+	);
+
 	/** Release folders whose files the browser loads directly, so they do not get a deny-all .htaccess. */
 	const PUBLIC_DIRS = array( 'assets/' );
 
@@ -106,6 +127,7 @@ class WPEL_Health {
 				self::check_folder(),
 				self::check_duplicates(),
 				self::check_git(),
+				self::check_dev_files(),
 				self::check_unexpected(),
 				self::check_guards(),
 			),
@@ -201,6 +223,20 @@ class WPEL_Health {
 			$label,
 			'warning',
 			__( 'This copy was installed from a git clone, so the plugin folder contains .git, the project\'s entire history. The plugin\'s .htaccess blocks it on Apache, but nginx and some hosts ignore .htaccess. Press "Run web checks" below to test whether it can be downloaded from this site. The fix is to install a release zip, or build one as README.md describes, instead of a clone. Deleting the .git folder by hand also works and does not affect the plugin\'s data.', 'wp-event-list' )
+		);
+	}
+
+	private static function check_dev_files() {
+		$label = __( 'Development files (GitHub workflows, Composer, PHPCS, tests)', 'wp-event-list' );
+		$found = self::dev_files( WPEL_DIR );
+		if ( ! $found ) {
+			return self::row( $label, 'ok', __( 'None of the repository\'s development files are in the plugin folder.', 'wp-event-list' ) );
+		}
+		return self::row(
+			$label,
+			'warning',
+			__( 'These development files are in the plugin folder, so the repository was uploaded instead of a release zip. They are never loaded by the plugin, but they describe how the project is built and tested (.github holds the GitHub Actions workflows) and do not belong on a live site. The plugin\'s .htaccess blocks them on Apache; press "Run web checks" below to test whether they can be downloaded. The fix is to install a release zip, or delete these over SFTP or your host\'s file manager. Event list data is not affected.', 'wp-event-list' ),
+			$found
 		);
 	}
 
@@ -389,6 +425,9 @@ class WPEL_Health {
 		if ( self::has_git() ) {
 			$rows[] = self::check_git_served();
 		}
+		if ( self::dev_files( WPEL_DIR ) ) {
+			$rows[] = self::check_dev_served();
+		}
 		return $rows;
 	}
 
@@ -435,6 +474,62 @@ class WPEL_Health {
 	}
 
 
+	/** Are development files that exist in the plugin folder readable from the web? Only asked when some exist. */
+	private static function check_dev_served() {
+		$label   = __( 'Development files readable from the web', 'wp-event-list' );
+		$served  = array();
+		$refused = 0;
+		$unknown = 0;
+		foreach ( self::dev_probes( WPEL_DIR ) as $probe ) {
+			$res     = self::self_request( plugins_url( $probe[0], WPEL_FILE ) );
+			$verdict = self::dev_verdict( $res, $probe[1] );
+			if ( 'served' === $verdict ) {
+				$served[] = $probe[0];
+			} elseif ( 'refused' === $verdict ) {
+				$refused++;
+			} else {
+				$unknown++;
+			}
+		}
+		if ( $served ) {
+			return self::row(
+				$label,
+				'error',
+				sprintf(
+					/* translators: %s: plugin folder name */
+					__( 'These development files can be downloaded from this site right now. Delete them from wp-content/plugins/%s, install from a release zip, and add the nginx rules from README.md if your server ignores .htaccess.', 'wp-event-list' ),
+					self::folder()
+				),
+				$served
+			);
+		}
+		if ( $unknown > 0 || 0 === $refused ) {
+			return self::row( $label, 'info', __( 'This could not be tested for every file (the site could not be reached from the server itself, or the answer was unclear). Remove the development files to be safe.', 'wp-event-list' ) );
+		}
+		return self::row( $label, 'warning', __( 'Requests for the development files were refused, so they are not served today. A server change could undo that, so removing them is still recommended.', 'wp-event-list' ) );
+	}
+
+	/**
+	 * Judge the answer to a request for a development file.
+	 *
+	 * @param array|null $res    As from self_request().
+	 * @param string     $marker Text the real file starts with or contains near the top.
+	 * @return string served, refused or unknown.
+	 */
+	public static function dev_verdict( $res, $marker ) {
+		if ( ! is_array( $res ) || ! isset( $res['code'], $res['body'] ) ) {
+			return 'unknown';
+		}
+		$code = (int) $res['code'];
+		if ( 200 === $code && '' !== (string) $marker && false !== strpos( (string) $res['body'], (string) $marker ) ) {
+			return 'served';
+		}
+		if ( in_array( $code, array( 401, 403, 404, 410 ), true ) ) {
+			return 'refused';
+		}
+		return 'unknown';
+	}
+
 	/**
 	 * GET a URL on this site. The URL is always built by this class from
 	 * plugins_url(), never taken from input. Small response, short timeout.
@@ -469,6 +564,48 @@ class WPEL_Health {
 
 	private static function has_git() {
 		return file_exists( WPEL_DIR . '.git' );
+	}
+
+	/**
+	 * Development files and folders present at the top of a plugin folder.
+	 * Names come only from DEV_FILES; nothing from a request reaches the path.
+	 *
+	 * @param string $root Plugin folder, with or without a trailing slash.
+	 * @return string[] Entries from DEV_FILES that exist, in DEV_FILES order.
+	 */
+	public static function dev_files( $root ) {
+		$root  = trailingslashit( (string) $root );
+		$found = array();
+		foreach ( array_keys( self::DEV_FILES ) as $rel ) {
+			$path = $root . rtrim( $rel, '/' );
+			if ( '/' === substr( $rel, -1 ) ? ( is_dir( $path ) || is_link( $path ) ) : ( file_exists( $path ) || is_link( $path ) ) ) {
+				$found[] = $rel;
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Files the web check may request: one per development entry that exists,
+	 * only when that exact file exists, is a regular file and not a link.
+	 *
+	 * @param string $root Plugin folder.
+	 * @return array list of [ relative path, marker ].
+	 */
+	public static function dev_probes( $root ) {
+		$root   = trailingslashit( (string) $root );
+		$probes = array();
+		foreach ( self::dev_files( $root ) as $rel ) {
+			$probe = self::DEV_FILES[ $rel ];
+			if ( ! is_array( $probe ) ) {
+				continue;
+			}
+			$path = $root . $probe[0];
+			if ( is_file( $path ) && ! is_link( $path ) ) {
+				$probes[] = $probe;
+			}
+		}
+		return $probes;
 	}
 
 	/** Other folders in wp-content/plugins holding this plugin's main file. */
@@ -584,6 +721,9 @@ class WPEL_Health {
 			}
 			if ( '' === $prefix && '.git' === $entry ) {
 				continue; // check_git() reports it, with more to say.
+			}
+			if ( '' === $prefix && ( array_key_exists( $entry, self::DEV_FILES ) || array_key_exists( $entry . '/', self::DEV_FILES ) ) ) {
+				continue; // check_dev_files() reports it, with more to say. (array_key_exists: some entries map to null.)
 			}
 			$path = $dir . DIRECTORY_SEPARATOR . $entry;
 			$rel  = $prefix . $entry;
