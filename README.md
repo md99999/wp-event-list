@@ -208,6 +208,7 @@ Plugin Check codes the workflow ignores, each reviewed:
 - `hidden_files`: the deny-all `.htaccess` files are deliberate hardening. `structure-test.php` pins exactly which files ship, so no other hidden file can slip in.
 - `unexpected_markdown_file`: `USER.md` is read by the *User Guide* admin page.
 - `trademarked_term`: "WP" in the plugin name and slug. This only matters for a listing on WordPress.org, which would need a new name.
+- `outdated_tested_upto_header`: `readme.txt` *Tested up to* is raised by hand after testing on a new WordPress release, not automatically. It only affects search on WordPress.org.
 - `WordPress.DB.DirectDatabaseQuery.DirectQuery` and `.NoCaching`: the plugin keeps its data in its own tables, and quantities are changed inside transactions, so they must never be read from an object cache.
 - `PluginCheck.Security.DirectDB.UnescapedDBParameter`: every one of the 35 hits is a table name from the `WPEL_DB::table()` whitelist (or a column from a fixed list); every value goes through `$wpdb->prepare()`. `structure-test.php` enforces that rule line by line, more strictly than this check.
 
