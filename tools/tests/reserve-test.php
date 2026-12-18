@@ -146,11 +146,16 @@ wpel_reset();
 $ev   = $db()->add_event();
 $item = $db()->add_item( $ev, 5 );
 $r    = WPEL_Reservations::reserve( $item, 4, $person );
+wpel_check( is_wp_error( WPEL_Reservations::cancel( $r['id'] ) ) && 4 === $db()->reserved( $item ), 'cancel refused without wpel_reports (data layer re-checks the capability)' );
+wpel_as_caps( array( 'wpel_manage', 'wpel_reports' ) );
 wpel_check( true === WPEL_Reservations::cancel( $r['id'] ) && 0 === $db()->reserved( $item ), 'cancel gives the quantity back' );
 wpel_check( is_wp_error( WPEL_Reservations::cancel( $r['id'] ) ) && 0 === $db()->reserved( $item ), 'second cancel is refused; count cannot go negative' );
 
 /* ------------------------------------- Admin: quantity needed vs reserved. */
 wpel_reset();
+wpel_as_caps( array() );
+wpel_check( is_wp_error( WPEL_Data::save_item( 0, array( 'event_id' => '1', 'name' => 'X', 'qty_needed' => '1', 'image_url' => '' ) ) ), 'save_item refused without wpel_manage (data layer re-checks the capability)' );
+wpel_as_caps( array( 'wpel_manage' ) );
 $ev   = $db()->add_event();
 $item = $db()->add_item( $ev, 10, 6 );
 $res  = WPEL_Data::save_item( $item, array( 'event_id' => (string) $ev, 'name' => 'Rolls', 'qty_needed' => '5', 'image_url' => '' ) );

@@ -425,7 +425,7 @@ $wpel_reports     = current_user_can( WPEL_DB::CAP_REPORTS );
 				echo esc_html( sprintf( __( 'This deletes the campaign, its %1$s items, its %2$s reservations and its %3$s attendance sign-ups, including the names, emails and phone numbers people gave. It cannot be undone.', 'wp-event-list' ), number_format_i18n( count( $wpel_items ) ), number_format_i18n( $wpel_res_count ), number_format_i18n( $wpel_att_count ) ) );
 				?>
 			</p>
-			<?php if ( $wpel_res_count > 0 ) : ?>
+			<?php if ( $wpel_reports && $wpel_res_count > 0 ) : // Same capability the export handler checks. ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<?php WPEL_Admin::form_fields( 'wpel_export' ); ?>
 					<input type="hidden" name="wpel[event_id]" value="<?php echo esc_attr( $wpel_eid ); ?>">
@@ -433,7 +433,7 @@ $wpel_reports     = current_user_can( WPEL_DB::CAP_REPORTS );
 						<button type="submit" class="button"><?php esc_html_e( 'Download CSV', 'wp-event-list' ); ?></button></p>
 				</form>
 			<?php endif; ?>
-			<?php if ( $wpel_att_count > 0 ) : ?>
+			<?php if ( $wpel_reports && $wpel_att_count > 0 ) : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<?php WPEL_Admin::form_fields( 'wpel_export_attendees' ); ?>
 					<input type="hidden" name="wpel[event_id]" value="<?php echo esc_attr( $wpel_eid ); ?>">
@@ -443,7 +443,7 @@ $wpel_reports     = current_user_can( WPEL_DB::CAP_REPORTS );
 			<?php endif; ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return window.confirm(this.dataset.confirm);" data-confirm="<?php echo esc_attr__( 'Delete this campaign, its items and all its reservations permanently?', 'wp-event-list' ); ?>">
 				<?php WPEL_Admin::form_fields( 'wpel_purge_event', $wpel_eid ); ?>
-				<?php if ( $wpel_res_count > 0 || $wpel_att_count > 0 ) : ?>
+				<?php if ( $wpel_reports && ( $wpel_res_count > 0 || $wpel_att_count > 0 ) ) : ?>
 					<p><strong><?php esc_html_e( 'Step 2:', 'wp-event-list' ); ?></strong></p>
 				<?php endif; ?>
 				<p><label><input type="checkbox" name="wpel[purge_ack]" value="1" required> <?php esc_html_e( 'I understand this permanently deletes this campaign, its items, its reservations and its attendance sign-ups.', 'wp-event-list' ); ?></label></p>

@@ -183,6 +183,7 @@ php tools/tests/bot-test.php        # honeypot and signed time stamp on both pub
 php tools/tests/role-test.php       # Event List Manager role: exact capabilities, install once, uninstall, login redirect
 php tools/tests/duplicates-test.php # duplicate sign-ups, form round trip, failures and retries, limits at the boundaries
 php tools/tests/health-test.php     # Installation health: development files found, web probes, verdicts
+php tools/tests/permissions-test.php # every admin action: GET, nonce and capability gates; screens; data-layer re-checks; no other endpoints
 php tools/tests/structure-test.php  # guards, .htaccess, manifest, escaping, SQL, superglobals, no upload handling
 ```
 

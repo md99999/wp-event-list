@@ -631,6 +631,16 @@ foreach ( array( 'util', 'qty', 'input', 'settings', 'access', 'db', 'data', 'du
 	require WPEL_DIR . 'includes/class-wpel-' . $wpel_f . '.php';
 }
 
+/**
+ * Act as a signed-in user holding exactly these capabilities (an empty list
+ * is an anonymous visitor). The data layer re-checks capabilities, so admin
+ * actions in the tests run as a staff user, as they do on a real site.
+ */
+function wpel_as_caps( array $caps, $user = 1 ) {
+	$GLOBALS['wpel_t']['user'] = $caps ? (int) $user : 0;
+	$GLOBALS['wpel_t']['caps'] = $caps;
+}
+
 /** Audit writes are not under test here. */
 class WPEL_Audit {
 	public static $entries = array();
