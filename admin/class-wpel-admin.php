@@ -30,19 +30,19 @@ class WPEL_Admin {
 
 	/** admin-post action => [ handler, nonce needs record id field ('' for none), capability ]. */
 	const ACTIONS = array(
-		'wpel_save_event'      => array( 'save_event', 'id', 'wpel_manage' ),
-		'wpel_delete_event'    => array( 'delete_event', 'id', 'wpel_manage' ),
-		'wpel_save_item'       => array( 'save_item', 'id', 'wpel_manage' ),
-		'wpel_delete_item'     => array( 'delete_item', 'id', 'wpel_manage' ),
-		'wpel_reorder_items'   => array( 'reorder_items', 'id', 'wpel_manage' ),
-		'wpel_archive_event'   => array( 'archive_event', 'id', 'wpel_manage' ),
-		'wpel_duplicate_event' => array( 'duplicate_event', 'id', 'wpel_manage' ),
-		'wpel_restore_event'   => array( 'restore_event', 'id', 'wpel_manage' ),
+		'wpel_save_event'      => array( 'save_event', 'id', WPEL_DB::CAP ),
+		'wpel_delete_event'    => array( 'delete_event', 'id', WPEL_DB::CAP ),
+		'wpel_save_item'       => array( 'save_item', 'id', WPEL_DB::CAP ),
+		'wpel_delete_item'     => array( 'delete_item', 'id', WPEL_DB::CAP ),
+		'wpel_reorder_items'   => array( 'reorder_items', 'id', WPEL_DB::CAP ),
+		'wpel_archive_event'   => array( 'archive_event', 'id', WPEL_DB::CAP ),
+		'wpel_duplicate_event' => array( 'duplicate_event', 'id', WPEL_DB::CAP ),
+		'wpel_restore_event'   => array( 'restore_event', 'id', WPEL_DB::CAP ),
 		'wpel_purge_event'     => array( 'purge_event', 'id', 'manage_options' ),
-		'wpel_cancel'          => array( 'cancel', 'id', 'wpel_reports' ),
-		'wpel_export'          => array( 'export', '', 'wpel_reports' ),
-		'wpel_cancel_attendee' => array( 'cancel_attendee', 'id', 'wpel_reports' ),
-		'wpel_export_attendees' => array( 'export_attendees', '', 'wpel_reports' ),
+		'wpel_cancel'          => array( 'cancel', 'id', WPEL_DB::CAP_REPORTS ),
+		'wpel_export'          => array( 'export', '', WPEL_DB::CAP_REPORTS ),
+		'wpel_cancel_attendee' => array( 'cancel_attendee', 'id', WPEL_DB::CAP_REPORTS ),
+		'wpel_export_attendees' => array( 'export_attendees', '', WPEL_DB::CAP_REPORTS ),
 		'wpel_save_settings'   => array( 'save_settings', '', 'manage_options' ),
 		'wpel_setup_page'      => array( 'setup_page', '', 'manage_options' ),
 		'wpel_health_check'    => array( 'health_check', '', 'manage_options' ),
@@ -269,14 +269,16 @@ class WPEL_Admin {
 	}
 
 	public static function handle_delete_item( $id ) {
-		$item   = WPEL_Data::item( $id );
+		$item = WPEL_Data::item( $id );
+		// Only redirect back to a campaign this user may see: another owner's campaign id is never revealed.
+		$back   = ( $item && WPEL_Data::own_event( (int) $item->event_id ) ) ? array( 'edit' => (int) $item->event_id ) : array();
 		$result = WPEL_Data::delete_item( $id );
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
 		} else {
 			WPEL_Util::notice( __( 'Item deleted.', 'wp-event-list' ) );
 		}
-		self::go( 'wpel-events', $item ? array( 'edit' => (int) $item->event_id ) : array() );
+		self::go( 'wpel-events', $back );
 	}
 
 	/** Save the item order of campaign $id (the nonce is bound to it) in one request. */

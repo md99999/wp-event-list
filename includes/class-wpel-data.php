@@ -167,6 +167,10 @@ class WPEL_Data {
 
 	/** @return int|WP_Error */
 	public static function save_event( $id, array $raw ) {
+		$allowed = WPEL_Access::check( WPEL_DB::CAP );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$errors = new WP_Error();
 
@@ -302,6 +306,10 @@ class WPEL_Data {
 
 	/** Delete a campaign and its items. Refused once anyone has reserved or signed up to attend, so the reports keep their history. */
 	public static function delete_event( $id ) {
+		$allowed = WPEL_Access::check( WPEL_DB::CAP );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$ev = self::own_event( $id );
 		if ( ! $ev ) {
@@ -330,6 +338,10 @@ class WPEL_Data {
 	 * @return true|WP_Error
 	 */
 	public static function set_archived( $id, $archive ) {
+		$allowed = WPEL_Access::check( WPEL_DB::CAP );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$ev = self::own_event( $id );
 		if ( ! $ev ) {
@@ -418,6 +430,10 @@ class WPEL_Data {
 	 * @return int|WP_Error The new campaign's id.
 	 */
 	public static function duplicate_event( $id ) {
+		$allowed = WPEL_Access::check( WPEL_DB::CAP );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$ev = self::own_event( $id );
 		if ( ! $ev ) {
@@ -498,6 +514,10 @@ class WPEL_Data {
 	 * @return true|WP_Error
 	 */
 	public static function reorder_items( $event_id, $order ) {
+		$allowed = WPEL_Access::check( WPEL_DB::CAP );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$ev = self::own_event( $event_id );
 		if ( ! $ev ) {
@@ -558,6 +578,10 @@ class WPEL_Data {
 
 	/** @return int|WP_Error */
 	public static function save_item( $id, array $raw ) {
+		$allowed = WPEL_Access::check( WPEL_DB::CAP );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$errors   = new WP_Error();
 		$event_id = WPEL_Util::id( self::raw( $raw, 'event_id' ) );
@@ -638,6 +662,10 @@ class WPEL_Data {
 
 	/** Delete an item. Refused once anyone has reserved it. */
 	public static function delete_item( $id ) {
+		$allowed = WPEL_Access::check( WPEL_DB::CAP );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$item = self::item( $id );
 		if ( ! $item || ! self::own_event( (int) $item->event_id ) ) {

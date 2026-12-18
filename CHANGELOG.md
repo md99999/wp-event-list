@@ -2,6 +2,20 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- **Permission audit.** Every restricted action was checked for a WordPress capability check in the code that handles the request. The admin-post dispatcher already checked method, nonce and capability for all 16 actions, and the screens already checked each page's capability; no action was found protected only by a hidden button or only by a nonce. Hardening from the audit:
+  - **Defence in depth in the data layer.** Campaign and item writes (save, delete, archive, restore, duplicate, reorder) now also need `wpel_manage`, reservation and attendee cancels need `wpel_reports`, the reports return nothing without `wpel_reports`, and both CSV exports stop with 403 without it. Previously only permanent delete re-checked here.
+  - The action table names its capabilities through `WPEL_DB::CAP` and `WPEL_DB::CAP_REPORTS` instead of repeated strings, so they cannot drift apart.
+  - Deleting an item from another owner's campaign (with *Own campaigns only* on) no longer redirects to that campaign's id; it returns to the list.
+  - The *Delete permanently* panel shows its CSV download buttons only to users with `wpel_reports`, the capability the export checks.
+
+### Added
+
+- New `tools/tests/permissions-test.php` (263 checks): for every admin action, GET, missing, wrong, array and other-record nonces are refused, and a valid nonce without the capability is refused for a user holding every other capability, a Subscriber and a visitor; every screen refuses a user without its capability; the data layer refuses each write and personal-data read without its capability and changes nothing; no AJAX, nopriv, REST or XML-RPC endpoint exists. The test fails if an action is added without a reviewed capability.
+
 ## [1.7.0] - 2026-12-17
 
 ### Security

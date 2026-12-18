@@ -51,6 +51,22 @@ class WPEL_Access {
 		return 0 === $scope || ( isset( $event->owner_id ) && (int) $event->owner_id === $scope );
 	}
 
+	/**
+	 * Defence in depth: the data layer checks the capability again, so a
+	 * write or a read of personal data is refused even if a future caller
+	 * forgets the check the admin-post dispatcher already makes. Never a
+	 * substitute for that check, and never satisfied by a nonce.
+	 *
+	 * @param string $cap Capability the action needs.
+	 * @return true|WP_Error
+	 */
+	public static function check( $cap ) {
+		if ( is_string( $cap ) && '' !== $cap && current_user_can( $cap ) ) {
+			return true;
+		}
+		return new WP_Error( 'wpel_cap', __( 'You do not have permission to do that.', 'wp-event-list' ) );
+	}
+
 	/** May the current user give a campaign to someone else? */
 	public static function can_reassign() {
 		return current_user_can( self::CAP_ALL );

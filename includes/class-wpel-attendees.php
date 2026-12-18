@@ -185,6 +185,10 @@ class WPEL_Attendees {
 	 * @return true|WP_Error
 	 */
 	public static function cancel( $id ) {
+		$allowed = WPEL_Access::check( WPEL_DB::CAP_REPORTS );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$a   = WPEL_DB::table( 'attendees' );
 		$id  = WPEL_Util::id( $id );
@@ -220,6 +224,9 @@ class WPEL_Attendees {
 	 * @param array $f event_id (campaign, int), status ('' | active | cancelled), search (string).
 	 */
 	public static function report( array $f ) {
+		if ( true !== WPEL_Access::check( WPEL_DB::CAP_REPORTS ) ) {
+			return array(); // Names, emails and phones: never without the reports capability.
+		}
 		global $wpdb;
 		$a     = WPEL_DB::table( 'attendees' );
 		$e     = WPEL_DB::table( 'events' );
@@ -258,6 +265,9 @@ class WPEL_Attendees {
 
 	/** Stream the report as CSV. Every cell is formula-neutralised. Exits. */
 	public static function export_csv( array $f ) {
+		if ( true !== WPEL_Access::check( WPEL_DB::CAP_REPORTS ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'wp-event-list' ), 403 );
+		}
 		$rows = self::report( $f );
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
