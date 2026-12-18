@@ -1,0 +1,175 @@
+# Automated checks for WP Event List. Runs on every pull request and on every
+# push to main. Read-only: no secrets, no write token, and every third-party
+# action is pinned to a full commit SHA (the tag is in the comment).
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege for GITHUB_TOKEN in every job.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests and syntax (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.0', '8.1', '8.2', '8.3']
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, zip
+          coverage: none
+          tools: none
+          ini-values: error_reporting=E_ALL, display_errors=On
+
+      - name: Syntax check every PHP file
+        shell: bash
+        env:
+          PHP_LABEL: ${{ matrix.php }}
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            php -l -n "$file" > /dev/null
+            count=$((count + 1))
+          done < <(find . -type f -name '*.php' -not -path './vendor/*' -not -path './.git/*' -print0)
+          echo "Syntax OK in $count PHP files on PHP $PHP_LABEL"
+
+      - name: Run the test suite
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          tests=(tools/tests/*-test.php)
+          if [ "${#tests[@]}" -eq 0 ]; then
+            echo "::error::No test files found in tools/tests"
+            exit 1
+          fi
+          failed=0
+          for t in "${tests[@]}"; do
+            echo "::group::$t"
+            if ! php "$t"; then
+              echo "::error file=$t::$t failed"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          echo "Ran ${#tests[@]} test files"
+          exit "$failed"
+
+  phpcs:
+    name: PHPCS (WordPress security rules)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+
+      - name: Validate composer.json and composer.lock
+        run: composer validate --strict --no-interaction
+
+      # Installs exactly what composer.lock pins. Plugins and scripts stay off,
+      # so no package code runs during install; phpcs.xml.dist sets the
+      # standards paths itself.
+      - name: Install PHPCS and the WordPress standards
+        run: composer install --no-interaction --no-progress --prefer-dist --no-plugins --no-scripts
+
+      - name: Audit dev dependencies for known vulnerabilities
+        run: composer audit --no-interaction
+
+      - name: Run PHPCS
+        run: vendor/bin/phpcs --no-colors
+
+  plugin-check:
+    name: Plugin Check (built zip)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    needs: tests
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          extensions: zip
+          coverage: none
+          tools: none
+
+      - name: Build the install zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/dist"
+          mkdir -p "$out" "$RUNNER_TEMP/build"
+          php tools/build-zip.php "$out/wp-event-list.zip"
+          unzip -q "$out/wp-event-list.zip" -d "$RUNNER_TEMP/build"
+          test -f "$RUNNER_TEMP/build/wp-event-list/wp-event-list.php"
+          echo "BUILD_DIR=$RUNNER_TEMP/build/wp-event-list" >> "$GITHUB_ENV"
+          echo "ZIP_PATH=$out/wp-event-list.zip" >> "$GITHUB_ENV"
+
+      - name: Upload the built zip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wp-event-list-zip
+          path: ${{ env.ZIP_PATH }}
+          if-no-files-found: error
+          retention-days: 14
+
+      # strict: every remaining warning fails the job. The codes ignored below
+      # were reviewed one by one (see README "Automated checks"):
+      #   hidden_files      - the deny-all .htaccess files are deliberate hardening;
+      #                       structure-test.php pins exactly which files ship.
+      #   unexpected_markdown_file - USER.md is read by the User Guide admin page.
+      #   trademarked_term  - "WP" in the name only matters for a WordPress.org listing,
+      #                       and this plugin is not listed there.
+      #   DirectQuery / NoCaching - the plugin's own tables; reservation counts are
+      #                       transactional and must never be served from a cache.
+      #   UnescapedDBParameter - every hit is a table name from WPEL_DB::table()'s
+      #                       whitelist; structure-test.php enforces that rule per line.
+      # repo-token is left empty so no token is handed to the action and it
+      # does not try to post PR comments.
+      - name: Run Plugin Check
+        uses: WordPress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
+        with:
+          build-dir: ${{ env.BUILD_DIR }}
+          repo-token: ''
+          strict: true
+          ignore-codes: |
+            hidden_files
+            unexpected_markdown_file
+            trademarked_term
+            WordPress.DB.DirectDatabaseQuery.DirectQuery
+            WordPress.DB.DirectDatabaseQuery.NoCaching
+            PluginCheck.Security.DirectDB.UnescapedDBParameter

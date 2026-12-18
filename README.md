@@ -150,7 +150,7 @@ Email **sysop@maddogproductions.online**, or use *Security > Report a vulnerabil
 - **Check-in sheet** needs `wpel_reports`, follows *own campaigns only*, takes a strictly validated campaign id (anything else reads as missing), shows active sign-ups only and leaves email addresses off the page.
 - **CSV export** (reservations and attendees) is a POST behind a nonce and `wpel_reports`, and neutralises spreadsheet formula injection (a cell starting with `=`, `+`, `-`, `@`, tab or line break, even after spaces, gets a leading `'`).
 - **Direct access**: every PHP file exits unless WordPress loaded it, every folder has a `index.php`, PHP folders have a deny-all `.htaccess`, `assets/` serves only CSS and JavaScript, and the top-level `.htaccess` refuses hidden paths and non-asset files on Apache.
-- **Installation health check** (*Settings*): folder name, other copies, `.git`, unexpected files, missing guards, PHP / WordPress / database versions, HTTPS, on-screen PHP errors, tables, InnoDB, schema version; **Run web checks** asks the site whether it serves `README.md` and `.git/HEAD`.
+- **Installation health check** (*Settings*): folder name, other copies, `.git`, development files (`.github` workflows, Composer, PHPCS, `tools/`, `vendor/`), unexpected files, missing guards, PHP / WordPress / database versions, HTTPS, on-screen PHP errors, tables, InnoDB, schema version; **Run web checks** asks the site whether it serves `README.md`, `.git/HEAD` and any development file that is present (fixed non-PHP paths only).
 - **Audit log** of admin changes, reservations, cancellations and exports (no IP addresses stored). A failed audit write goes to the PHP error log with the action name only.
 - **Uninstall** removes the capabilities. It drops the tables only if *Delete data* was turned on, which needs a warning box and the typed word `DELETE`, checked on the server.
 
@@ -161,7 +161,8 @@ nginx ignores `.htaccess`. Add rules like these to your server block:
 ```nginx
 location ~* ^/wp-content/plugins/wp-event-list/(.*/)?\. { deny all; }
 location ~* ^/wp-content/plugins/wp-event-list/tools/ { deny all; }
-location ~* ^/wp-content/plugins/wp-event-list/.*\.(php|md|txt|json|sql|log|lock|zip)$ { deny all; }
+location ~* ^/wp-content/plugins/wp-event-list/vendor/ { deny all; }
+location ~* ^/wp-content/plugins/wp-event-list/.*\.(php|md|txt|json|sql|log|lock|zip|xml|dist|yml|yaml)$ { deny all; }
 ```
 
 ## Tests
@@ -180,10 +181,39 @@ php tools/tests/pages-test.php      # Event List page layout (full width), tampe
 php tools/tests/guide-test.php      # User Guide page: Markdown rendering, hostile input, file loading
 php tools/tests/bot-test.php        # honeypot and signed time stamp on both public forms, generic error, logging
 php tools/tests/role-test.php       # Event List Manager role: exact capabilities, install once, uninstall, login redirect
-php tools/tests/structure-test.php  # guards, .htaccess, manifest, escaping, SQL, superglobals
+php tools/tests/duplicates-test.php # duplicate sign-ups, form round trip, failures and retries, limits at the boundaries
+php tools/tests/health-test.php     # Installation health: development files found, web probes, verdicts
+php tools/tests/structure-test.php  # guards, .htaccess, manifest, escaping, SQL, superglobals, no upload handling
 ```
 
 Each exits with code 0 when every check passes. The quantity tests cover the minimum (0 refused, 1 accepted), the admin maximum (accepted at the limit, refused one above, 1,000,001 refused even if a stored setting says more), more than is left (refused one above, accepted exactly), and negative numbers in the field. The sign-up window tests submit one second before opening and one second after closing (both refused, nothing stored) and at the exact boundaries.
+
+### Automated checks
+
+`.github/workflows/checks.yml` runs on every pull request and every push to `main`. It needs no secrets, gives its token read access only, and pins every action to a full commit SHA.
+
+| Job | What it does |
+| --- | --- |
+| Tests and syntax | On PHP 7.4, 8.0, 8.1, 8.2 and 8.3: `php -l` on every PHP file, then every `tools/tests/*-test.php`. |
+| PHPCS | `composer validate`, `composer audit`, then `vendor/bin/phpcs` with `phpcs.xml.dist`: the WordPress Coding Standards security sniffs (escaping, sanitizing, nonces, prepared SQL, dangerous functions, prefixes) and PHPCompatibility for PHP 7.4+. Warnings fail the job too. |
+| Plugin Check | Builds the zip with `tools/build-zip.php`, uploads it as a run artifact, and runs the official [Plugin Check](https://wordpress.org/plugins/plugin-check/) against the unzipped build on the latest WordPress, in strict mode (any warning fails). |
+
+Run PHPCS locally with:
+
+```bash
+composer install --no-plugins --no-scripts
+vendor/bin/phpcs
+```
+
+Plugin Check codes the workflow ignores, each reviewed:
+
+- `hidden_files`: the deny-all `.htaccess` files are deliberate hardening. `structure-test.php` pins exactly which files ship, so no other hidden file can slip in.
+- `unexpected_markdown_file`: `USER.md` is read by the *User Guide* admin page.
+- `trademarked_term`: "WP" in the plugin name and slug. This only matters for a listing on WordPress.org, and the plugin is not listed there.
+
+Plugin Check also fails the build when `readme.txt` *Tested up to* falls behind the current WordPress release. Raise it after testing on the new release.
+- `WordPress.DB.DirectDatabaseQuery.DirectQuery` and `.NoCaching`: the plugin keeps its data in its own tables, and quantities are changed inside transactions, so they must never be read from an object cache.
+- `PluginCheck.Security.DirectDB.UnescapedDBParameter`: every one of the 35 hits is a table name from the `WPEL_DB::table()` whitelist (or a column from a fixed list); every value goes through `$wpdb->prepare()`. `structure-test.php` enforces that rule line by line, more strictly than this check.
 
 ## Directory layout
 
@@ -198,6 +228,9 @@ admin/              Admin controller and screens
 public/             Shortcode, reserve form handler and views
 assets/             CSS
 tools/              Build script and tests (development only; not in release zips)
+.github/            Automated checks workflow (not in release zips)
+composer.json       PHPCS and WordPress standards for development (not in release zips)
+phpcs.xml.dist      PHPCS security ruleset (not in release zips)
 ```
 
 ## Changelog

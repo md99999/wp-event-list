@@ -24,7 +24,7 @@ $dirs  = array();
 $it    = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::SELF_FIRST );
 foreach ( $it as $f ) {
 	$rel = substr( $f->getPathname(), strlen( $root ) + 1 );
-	if ( preg_match( '#^(\.git|tools)(/|$)#', $rel ) || in_array( $rel, array( '.gitignore', '.gitattributes' ), true ) ) {
+	if ( preg_match( '#^(\.git|\.github|tools|vendor)(/|$)#', $rel ) || in_array( $rel, array( '.gitignore', '.gitattributes', 'composer.json', 'composer.lock', 'phpcs.xml.dist', 'phpcs.xml' ), true ) ) {
 		continue;
 	}
 	if ( $f->isDir() ) {
@@ -64,6 +64,13 @@ foreach ( $files as $rel ) {
 		wpel_check( ! preg_match( '/\$_(GET|POST|REQUEST|COOKIE|FILES)\b/', $src ), "$rel reads no request superglobal directly" );
 	}
 
+	// No file uploads of its own: files come only through the WordPress Media
+	// Library (wp.media), where core enforces allowed types, size limits,
+	// non-executable storage and the upload_files capability.
+	wpel_check( ! preg_match( '/\b(move_uploaded_file|is_uploaded_file|wp_handle_upload|wp_handle_sideload|media_handle_upload|media_handle_sideload|wp_upload_bits|wp_insert_attachment)\s*\(/', $src ), "$rel handles no uploads itself" );
+	wpel_check( ! preg_match( '/[\'"](upload_mimes|wp_check_filetype_and_ext|upload_size_limit|wp_handle_upload_prefilter)[\'"]/', $src ), "$rel does not loosen WordPress upload rules" );
+	wpel_check( false === stripos( $src, 'multipart/form-data' ) && ! preg_match( '/type=[\'"]file[\'"]/i', $src ), "$rel has no file upload field" );
+
 	// No dynamic code execution or shell access anywhere.
 	wpel_check( ! preg_match( '/\b(eval|assert|create_function|shell_exec|passthru|system|proc_open|popen|unserialize)\s*\(/', $src ), "$rel uses no eval / shell / unserialize" );
 	wpel_check( ! in_array( '`', token_get_all( $src ), true ), "$rel has no backtick shell" );
@@ -98,5 +105,11 @@ foreach ( $files as $rel ) {
 		}
 	}
 }
+
+/* Media Library picker: loaded only for users who may upload, and only through wp.media. */
+$wpel_admin_src = (string) file_get_contents( $root . '/admin/class-wpel-admin.php' );
+wpel_check( false !== strpos( $wpel_admin_src, "current_user_can( 'upload_files' )" ), 'media picker is gated on the upload_files capability' );
+$wpel_media_js = (string) file_get_contents( $root . '/assets/media.js' );
+wpel_check( false !== strpos( $wpel_media_js, 'window.wp.media(' ) && false === stripos( $wpel_media_js, 'FormData' ) && false === stripos( $wpel_media_js, 'XMLHttpRequest' ) && false === strpos( $wpel_media_js, 'fetch(' ), 'media.js only opens the WordPress media window and uploads nothing itself' );
 
 wpel_done();

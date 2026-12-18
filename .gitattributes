@@ -12,3 +12,6 @@
 /.gitignore     export-ignore
 /.github        export-ignore
 /tools          export-ignore
+/composer.json  export-ignore
+/composer.lock  export-ignore
+/phpcs.xml.dist export-ignore

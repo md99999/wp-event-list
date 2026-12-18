@@ -211,7 +211,7 @@ wpel_check( is_wp_error( $r ), 'campaign refuses a sign-up date sent as an array
 
 // Sign-up times against the event date and time (2026-12-20 17:00).
 $codes = function ( $r ) {
-	return is_wp_error( $r ) ? array_keys( (array) ( new ReflectionProperty( 'WP_Error', 'errors' ) )->getValue( $r ) ) : array();
+	return is_wp_error( $r ) ? $r->get_error_codes() : array();
 };
 $r = WPEL_Data::save_event( 0, $camp( array( 'signup_close' => '2026-12-20T17:01' ) ) );
 wpel_check( in_array( 'wpel_close_after', $codes( $r ), true ) && 2 === count( $db()->t['events'] ), 'refuses sign-ups closing one minute after the event' );

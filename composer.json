@@ -1,0 +1,23 @@
+{
+    "name": "md99999/wp-event-list",
+    "description": "Development tooling for the WP Event List WordPress plugin. Not shipped in the release zip.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "wp-coding-standards/wpcs": "^3.4",
+        "phpcompatibility/phpcompatibility-wp": "^2.1",
+        "squizlabs/php_codesniffer": "^3.13"
+    },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true,
+        "secure-http": true,
+        "allow-plugins": false
+    },
+    "scripts": {
+        "lint:security": "phpcs"
+    }
+}

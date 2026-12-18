@@ -2,9 +2,9 @@
 Contributors: md99999
 Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
-Tested up to: 6.8
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -88,6 +88,11 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.7.0 =
+* Installation health now warns when development files (the GitHub Actions workflows in .github, Composer, PHPCS, tests) are in the plugin folder, and its web check tells you if any of them can be downloaded from your site.
+* Tested with WordPress 7.2.
+* Every change is now checked automatically: tests on PHP 7.4 to 8.3, the WordPress security coding rules and the official Plugin Check.
+
 = 1.6.0 =
 * Blocks duplicate sign-ups: one Sign up to Attend per person per event and one reservation per person per item, matched on email, phone or account. A repeat changes nothing and the visitor is told they are already signed up.
 * Public pages never show names, emails or phone numbers: the list shows each item and the quantity left, and confirmations no longer repeat the name.
@@ -144,6 +149,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.7.0 =
+Adds a health check for development files left in the plugin folder. Tested with WordPress 7.2. No database or permission changes.
 
 = 1.6.0 =
 Blocks duplicate sign-ups and keeps names off public pages. Editors, Authors and Contributors lose access to the reports (names, emails, phones) on update; grant wpel_reports back with a role editor if needed. Database version 6, no table changes.

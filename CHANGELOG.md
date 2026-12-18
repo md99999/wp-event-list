@@ -2,6 +2,28 @@
 
 All notable changes to WP Event List are recorded here. The project uses [semantic versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-17
+
+### Security
+
+- **Installation health: development files.** A new row warns when the repository's development files are in the plugin folder: `.github/` (the GitHub Actions workflows), `composer.json`, `composer.lock`, `phpcs.xml(.dist)`, `vendor/`, `node_modules/`, `tools/`, `.gitignore`, `.gitattributes`. *Run web checks* then requests each one that exists, from fixed non-PHP paths only (never `tools/` or anything under `vendor/` that runs), and reports a **Problem** when the site serves the file's real content, a warning when it is refused, and a note when it cannot tell. Links are reported and never requested. These entries are no longer listed a second time under *Files that are not part of this version*.
+- nginx rules in README now also deny `vendor/` and `.xml`, `.dist`, `.yml` and `.yaml` files.
+- **File uploads audited.** The plugin has no upload handler: image and Event Details fields use the WordPress Media Library picker (only for users with `upload_files`) or a typed https address, so WordPress core's file type, size, storage and permission rules apply. `structure-test.php` now fails on any upload function, file field, `multipart/form-data` form or filter that loosens upload rules, and checks the picker's capability gate.
+
+### Changed
+
+- `readme.txt` *Tested up to: 7.2* (tested by the site owner), and Plugin Check enforces it again.
+
+### Added
+
+- New `tools/tests/health-test.php` (100 checks) for the development-files rows.
+- **Automated checks** (`.github/workflows/checks.yml`) on every pull request and push to `main`: syntax and the full test suite on PHP 7.4 to 8.3, PHPCS with the WordPress security sniffs and PHP 7.4 compatibility (`composer.json`, `phpcs.xml.dist`), and the official Plugin Check on the built zip in strict mode. Read-only token, no secrets, actions pinned to commit SHAs. See README *Automated checks*.
+
+### Fixed
+
+- `reserve-test.php` crashed on PHP 7.4 and 8.0 (it read a private property by reflection, which needs PHP 8.1). It now uses `WP_Error::get_error_codes()`, added to the test stub as in WordPress core. No plugin code changed.
+- The build script and `structure-test.php` now also leave out `composer.json`, `composer.lock`, `phpcs.xml.dist` and `vendor/`, so development tooling never ends up in a release zip.
+
 ## [1.6.0] - 2026-12-17
 
 ### Security

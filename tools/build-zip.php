@@ -71,7 +71,7 @@ if ( 0 === strpos( $wpel_out_dir . DIRECTORY_SEPARATOR, $wpel_root . DIRECTORY_S
 
 /* Anything that is not part of the plugin. Mirrors export-ignore in .gitattributes. */
 $wpel_skip_dirs  = array( '.git', '.github', '.idea', '.vscode', 'node_modules', 'vendor', 'tools', 'tests' );
-$wpel_skip_files = array( '.gitignore', '.gitattributes', '.DS_Store', 'Thumbs.db', 'desktop.ini', '.editorconfig' );
+$wpel_skip_files = array( '.gitignore', '.gitattributes', '.DS_Store', 'Thumbs.db', 'desktop.ini', '.editorconfig', 'composer.json', 'composer.lock', 'phpcs.xml.dist', 'phpcs.xml' );
 $wpel_skip_exts  = array( 'zip', 'log', 'swp', 'bak', 'orig', 'rej', 'tmp' );
 
 $wpel_iter = new RecursiveIteratorIterator(
