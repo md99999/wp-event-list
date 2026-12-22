@@ -65,11 +65,26 @@ class WPEL_DB {
 		self::install_caps_v3();
 		WPEL_Role::install();
 		WPEL_Pages::setup(); // Creates the public "Event List" page if it is missing.
+		WPEL_Audit::log( 'plugin_activate', 'plugin', 0, 'version ' . WPEL_VERSION );
+	}
+
+	/** Deactivating changes no data; it is only recorded. */
+	public static function deactivate() {
+		WPEL_Audit::log( 'plugin_deactivate', 'plugin', 0, 'version ' . WPEL_VERSION );
 	}
 
 	public static function maybe_upgrade() {
-		if ( get_option( 'wpel_db_version' ) !== WPEL_DB_VERSION ) {
+		$from = get_option( 'wpel_db_version' );
+		if ( $from !== WPEL_DB_VERSION ) {
 			self::install();
+			$steps = 'schema ' . ( is_scalar( $from ) && '' !== (string) $from ? (string) $from : '(none)' ) . ' -> ' . WPEL_DB_VERSION;
+			if ( get_option( 'wpel_db_version' ) === WPEL_DB_VERSION ) {
+				WPEL_Audit::log( 'db_upgrade', 'plugin', 0, $steps );
+			} elseif ( ! get_transient( 'wpel_upgrade_failed' ) ) {
+				// The upgrade is tried again on every request until it works: one entry an hour is enough.
+				set_transient( 'wpel_upgrade_failed', 1, HOUR_IN_SECONDS );
+				WPEL_Audit::log( 'db_upgrade_failed', 'plugin', 0, $steps );
+			}
 			self::install_caps();
 			self::install_caps_v2();
 			self::install_caps_v3(); // 1.6: personal data for Administrators and Event List Managers only.
@@ -93,8 +108,15 @@ class WPEL_DB {
 			if ( ! $role ) {
 				continue;
 			}
+			$added = array();
 			foreach ( $caps as $cap ) {
-				$role->add_cap( $cap );
+				if ( ! $role->has_cap( $cap ) ) {
+					$role->add_cap( $cap );
+					$added[] = $cap;
+				}
+			}
+			if ( $added ) {
+				WPEL_Audit::log( 'caps_grant', 'role', 0, $role_name . ': ' . implode( ', ', $added ) );
 			}
 		}
 		update_option( 'wpel_caps_installed', 1, false );
@@ -112,6 +134,7 @@ class WPEL_DB {
 		$role = get_role( 'editor' );
 		if ( $role && $role->has_cap( self::CAP ) ) {
 			$role->add_cap( WPEL_Access::CAP_ALL );
+			WPEL_Audit::log( 'caps_grant', 'role', 0, 'editor: ' . WPEL_Access::CAP_ALL );
 		}
 		update_option( 'wpel_caps_v2', 1, false );
 	}
@@ -134,6 +157,7 @@ class WPEL_DB {
 			$role = get_role( $role_name );
 			if ( $role && $role->has_cap( self::CAP_REPORTS ) ) {
 				$role->remove_cap( self::CAP_REPORTS );
+				WPEL_Audit::log( 'caps_revoke', 'role', 0, $role_name . ': ' . self::CAP_REPORTS );
 			}
 		}
 		update_option( 'wpel_caps_v3', 1, false );
@@ -145,10 +169,15 @@ class WPEL_DB {
 		if ( ! $role ) {
 			return;
 		}
+		$added = array();
 		foreach ( array( self::CAP, self::CAP_REPORTS, WPEL_Access::CAP_ALL ) as $cap ) {
 			if ( ! $role->has_cap( $cap ) ) {
 				$role->add_cap( $cap );
+				$added[] = $cap;
 			}
+		}
+		if ( $added ) {
+			WPEL_Audit::log( 'caps_grant', 'role', 0, 'administrator: ' . implode( ', ', $added ) );
 		}
 	}
 
@@ -282,7 +311,10 @@ class WPEL_DB {
 
 		WPEL_Settings::ensure_defaults();
 		// 1.1: campaigns made before owners existed belong to whoever created them.
-		$wpdb->query( "UPDATE $events SET owner_id = created_by WHERE owner_id = 0 AND created_by > 0" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- fixed SQL, no input.
+		$owned = $wpdb->query( "UPDATE $events SET owner_id = created_by WHERE owner_id = 0 AND created_by > 0" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- fixed SQL, no input.
+		if ( $owned ) {
+			WPEL_Audit::log( 'event_owner', 'event', 0, 'Upgrade: owner set to the creator of ' . (int) $owned . ' campaigns' );
+		}
 		if ( ! self::merge_legacy_campaigns() ) {
 			// Leave the version alone so the upgrade runs again; Installation health shows the warning.
 			return;
@@ -326,6 +358,7 @@ class WPEL_DB {
 		}
 		$wpdb->query( "DROP TABLE IF EXISTS $campaigns" );
 		// phpcs:enable
+		WPEL_Audit::log( 'legacy_merge', 'plugin', 0, 'Upgrade: old campaign labels merged into campaigns, old table dropped' );
 		return true;
 	}
 

@@ -326,7 +326,7 @@ The bottom of the page also shows:
 
 - **Installation health**: checks for common setup problems. Press **Run web checks** after any change to the server or hosting.
 - **Who can do what**: a summary of the roles (see the next section).
-- **Recent activity**: the latest changes, sign-ups, cancellations and exports, with who did them and when. Visitors are shown as *visitor*. No IP addresses are stored.
+- **Recent activity**: the latest 50 entries of the event log: changes (and which fields changed), sign-ups, cancellations, exports, and refused or failed attempts, with who did them and when. Visitors are shown as *visitor*. No IP addresses are stored.
 
 ## 16. Who can do what
 

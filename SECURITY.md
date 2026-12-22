@@ -4,8 +4,8 @@
 
 | Version | Security fixes |
 | --- | :-: |
-| 1.3.x (latest release) | ✓ |
-| 1.2.x and older | ✗ (please update) |
+| 1.8.x (latest release) | ✓ |
+| 1.7.x and older | ✗ (please update) |
 | Anything older, or an unreleased branch | ✗ |
 
 Only the latest release receives security fixes. Please update before reporting, in case the problem is already fixed.
@@ -73,7 +73,9 @@ This list says what to check. It is not a claim that the code is flawless. Detai
 - **Archive, delete, duplicate and reorder**: each needs POST, a nonce bound to the action and campaign, the capability and (with *own campaigns only*) ownership. Permanent delete is for Administrators only, needs an archived campaign, a tick and the typed word `DELETE`, and runs in one transaction. A reorder must list exactly that campaign's items once each, or nothing changes.
 - **Public campaign links**: `?wpel_campaign=` must be digits naming a listed campaign, is never echoed, and anything else gets a friendly message.
 - **Personal data**: the confirmation page is reached by a random one-time token, and no personal data is put in a URL. Form pages send `no-cache` and `Referrer-Policy: no-referrer`. The audit log stores no IP addresses. WordPress privacy export and erase are supported.
-- **CSV export** (reservations and attendees): it requires POST, a nonce and the `wpel_reports` capability, and cells are neutralised against spreadsheet formula injection.
+- **CSV export** (reservations and attendees): it requires POST, a nonce and the `wpel_reports` capability, and cells are neutralised against spreadsheet formula injection. Rows are written as standard CSV with no backslash escape, so no value can close its own cell. The export is logged before the first byte is sent.
+- **Event log** (1.8): every change to data or settings, sign-up, cancellation, export, upgrade and permission change is logged, with the changed fields; so are refused (`access_denied`, `bot_blocked`, `duplicate_blocked`, `rate_limited`, `captcha_refused`) and failed (`save_failed`) attempts, capped per person per hour. Transactional changes and their entries are saved together. The log is append only: no code edits or deletes an entry. It holds no visitor names, emails, phones, IP addresses or database error text. Opening a report on screen is not logged; exporting it is.
+- **Least writes** (1.8): each action writes only the tables it needs. `tools/tests/audit-test.php` lists them, compares every table before and after each action, and fails if any function starts writing another table.
 - **Bots**: both public forms (Sign Up and Sign up to Attend) have a honeypot, a signed render time stamp, and a per-visitor hourly rate limit keyed by a hash of the IP address or user. There are hooks for a CAPTCHA plugin.
   - The honeypot is a text field moved off-screen with CSS (not `type="hidden"`, which bots skip), with `tabindex="-1"`, `autocomplete="off"` and `aria-hidden="true"` on its wrapper so keyboard users, screen readers and autofill leave it alone. It must be present and empty.
   - The time stamp is `<unix time>.<HMAC-SHA256>`, keyed with `wp_salt( 'nonce' )` (the site's `NONCE_KEY` and `NONCE_SALT`), full 256-bit length, and compared with `hash_equals`. The signed data names the form kind and the record id, so a stamp cannot be moved between forms or records. It is accepted from 3 seconds to 1 hour after the form was shown. The exact format is enforced before any hashing; with no secret key available, no stamp verifies (fail closed).

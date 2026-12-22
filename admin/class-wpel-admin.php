@@ -180,7 +180,10 @@ class WPEL_Admin {
 		}
 	}
 
+	/** Show a refused or failed action's messages; a failed database write is logged too. */
 	private static function notice_error( WP_Error $err ) {
+		$action = (string) current_action();
+		WPEL_Audit::log_failure( $err, 0 === strpos( $action, 'admin_post_' ) ? substr( $action, strlen( 'admin_post_' ) ) : $action, 'request', self::$request_id );
 		foreach ( $err->get_error_messages() as $m ) {
 			WPEL_Util::notice( $m, 'error' );
 		}
@@ -199,6 +202,9 @@ class WPEL_Admin {
 		return is_array( $raw ) ? $raw : array();
 	}
 
+	/** Record id of the request being handled, for the log. */
+	private static $request_id = 0;
+
 	/**
 	 * One entry point for every admin-post action: method, nonce and capability
 	 * are checked here, before the handler reads any input.
@@ -214,10 +220,16 @@ class WPEL_Admin {
 			wp_die( esc_html__( 'Invalid request.', 'wp-event-list' ), 405 );
 		}
 		$id = $id_field ? WPEL_Util::id( WPEL_Util::post( $id_field ) ) : 0;
+		$allowed = current_user_can( $cap );
+		if ( ! $allowed ) {
+			// Logged before the nonce check, so an attempt without a valid nonce is recorded as well.
+			WPEL_Audit::log_capped( 'access_denied', 'request', $id, $action . ' needs ' . $cap );
+		}
 		check_admin_referer( self::nonce_action( $action, $id ) );
-		if ( ! current_user_can( $cap ) ) {
+		if ( ! $allowed ) {
 			wp_die( esc_html__( 'You do not have permission to do that.', 'wp-event-list' ), 403 );
 		}
+		self::$request_id = $id;
 		call_user_func( array( __CLASS__, 'handle_' . $method ), $id );
 	}
 
@@ -387,18 +399,24 @@ class WPEL_Admin {
 	}
 
 	public static function handle_save_settings() {
+		$before   = WPEL_Settings::all();
 		$was_on   = (int) WPEL_Settings::get( 'uninstall_delete' );
 		$was_own  = (int) WPEL_Settings::get( 'restrict_own' );
 		$was_dup  = (int) WPEL_Settings::get( 'block_duplicates' ) . '/' . (int) WPEL_Settings::get( 'duplicate_match_name' );
 		$settings = WPEL_Settings::sanitize( self::posted() );
 		$now_dup  = (int) $settings['block_duplicates'] . '/' . (int) $settings['duplicate_match_name'];
+		// Saved first, logged after, so the log never reports a change that failed.
+		$saved = WPEL_Settings::save( $settings );
+		if ( is_wp_error( $saved ) ) {
+			self::notice_error( $saved );
+			self::go( 'wpel-settings' );
+		}
 		if ( $now_dup !== $was_dup ) {
 			WPEL_Audit::log( 'duplicates_setting', 'settings', 0, 'Block duplicate sign-ups: ' . ( $settings['block_duplicates'] ? 'on' : 'off' ) . '; match on name: ' . ( $settings['duplicate_match_name'] ? 'on' : 'off' ) );
 		}
 		if ( (int) $settings['restrict_own'] !== $was_own ) {
 			WPEL_Audit::log( $settings['restrict_own'] ? 'restrict_own_on' : 'restrict_own_off', 'settings', 0, 'Authors, Contributors and Event List Managers limited to their own campaigns: ' . ( $settings['restrict_own'] ? 'on' : 'off' ) );
 		}
-		WPEL_Settings::save( $settings );
 		if ( WPEL_Settings::$rejected ) {
 			WPEL_Audit::log( 'settings_rejected', 'settings', 0, implode( '; ', WPEL_Settings::$rejected ) );
 			/* translators: %s: list of setting names */
@@ -410,7 +428,7 @@ class WPEL_Admin {
 		} elseif ( ! $settings['uninstall_delete'] && $was_on ) {
 			WPEL_Audit::log( 'uninstall_delete_off', 'settings', 0, 'Delete all data on uninstall disabled' );
 		}
-		WPEL_Audit::log( 'settings_save', 'settings', 0, '' );
+		WPEL_Audit::log( 'settings_save', 'settings', 0, WPEL_Audit::changes( $before, $settings ) );
 		WPEL_Util::notice( __( 'Settings saved.', 'wp-event-list' ) );
 		self::go( 'wpel-settings' );
 	}
@@ -426,6 +444,7 @@ class WPEL_Admin {
 			if ( is_wp_error( $tpl ) ) {
 				self::notice_error( $tpl );
 			} else {
+				WPEL_Audit::log( 'page_setup', 'page', (int) $result, 'Page checked, layout: ' . WPEL_Pages::current_template( (int) $result ) );
 				WPEL_Util::notice( __( 'The Event List page is in place and its layout is set. Its content was not changed if it already existed.', 'wp-event-list' ) );
 			}
 		}
@@ -443,6 +462,7 @@ class WPEL_Admin {
 			),
 			10 * MINUTE_IN_SECONDS
 		);
+		WPEL_Audit::log( 'health_check', 'plugin', 0, 'Installation health and web checks run' );
 		WPEL_Util::notice( __( 'Installation health check finished. See "Installation health" below.', 'wp-event-list' ), 'info' );
 		wp_safe_redirect( self::url( 'wpel-settings' ) . '#wpel-health' );
 		exit;

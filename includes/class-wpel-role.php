@@ -50,6 +50,7 @@ class WPEL_Role {
 		if ( ! get_role( self::ROLE ) ) {
 			// Stored untranslated, as WordPress stores its own role names.
 			add_role( self::ROLE, 'Event List Manager', self::caps() );
+			WPEL_Audit::log( 'role_create', 'role', 0, self::ROLE . ': ' . implode( ', ', array_keys( self::caps() ) ) );
 		}
 		update_option( self::OPTION, 1, false );
 	}

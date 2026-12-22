@@ -173,11 +173,12 @@ class WPEL_Reservations {
 			$att_id = (int) $wpdb->insert_id;
 		}
 
-		$wpdb->query( 'COMMIT' );
+		// Inside the transaction: the sign-up and its log entries are saved together.
 		WPEL_Audit::log( 'reserve', 'reservation', $id, 'item ' . $item_id . ' x' . $qty );
 		if ( $att_id ) {
 			WPEL_Audit::log( 'attend', 'attendee', $att_id, 'event ' . (int) $item->event_id . ' x' . $party . ' with reservation ' . $id );
 		}
+		$wpdb->query( 'COMMIT' );
 		return array(
 			'id'                    => $id,
 			'confirmation'          => $code,
@@ -213,8 +214,13 @@ class WPEL_Reservations {
 
 		$wpdb->query( 'START TRANSACTION' );
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, item_id, event_id, qty, status FROM $r WHERE id = %d FOR UPDATE", (int) $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		if ( ! $row || 'active' !== $row->status || ! WPEL_Data::own_event( (int) $row->event_id ) ) {
+		$event = $row ? WPEL_Data::event( (int) $row->event_id ) : null;
+		$mine  = WPEL_Access::can_event( $event );
+		if ( ! $row || 'active' !== $row->status || ! $mine ) {
 			$wpdb->query( 'ROLLBACK' );
+			if ( $event && ! $mine ) {
+				WPEL_Access::log_denied( $event ); // After the rollback, which would undo it.
+			}
 			return new WP_Error( 'wpel_state', __( 'That reservation is not active.', 'wp-event-list' ) );
 		}
 		$qty = (int) $row->qty;
@@ -224,8 +230,8 @@ class WPEL_Reservations {
 			$wpdb->query( 'ROLLBACK' );
 			return new WP_Error( 'wpel_db', __( 'The reservation could not be cancelled. Reload the report and try again.', 'wp-event-list' ) );
 		}
-		$wpdb->query( 'COMMIT' );
 		WPEL_Audit::log( 'cancel', 'reservation', $id, 'item ' . (int) $row->item_id . ' x' . $qty );
+		$wpdb->query( 'COMMIT' );
 		return true;
 	}
 
@@ -279,25 +285,33 @@ class WPEL_Reservations {
 		);
 	}
 
+	/** Log text for an export: row count and filters. The search text may be someone's name, so it is not copied. */
+	public static function export_details( array $f, $count ) {
+		return (int) $count . ' rows; campaign: ' . ( empty( $f['event_id'] ) ? 'all' : (int) $f['event_id'] )
+			. '; status: ' . ( empty( $f['status'] ) ? 'all' : $f['status'] )
+			. ( isset( $f['search'] ) && '' !== $f['search'] ? '; with a search' : '' );
+	}
+
 	/** Stream the report as CSV. Every cell is formula-neutralised. Exits. */
 	public static function export_csv( array $f ) {
 		if ( true !== WPEL_Access::check( WPEL_DB::CAP_REPORTS ) ) {
 			wp_die( esc_html__( 'You do not have permission to do that.', 'wp-event-list' ), 403 );
 		}
 		$rows = self::report( $f );
+		// Logged first: PHP may stop as soon as the browser drops the download, after personal data was sent.
+		WPEL_Audit::log( 'export', 'reservation', 0, self::export_details( $f, count( $rows ) ) );
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'X-Content-Type-Options: nosniff' );
 		header( 'Content-Disposition: attachment; filename="event-list-reservations-' . gmdate( 'Y-m-d' ) . '.csv"' );
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- UTF-8 BOM so Excel reads accents.
-		fputcsv( $out, array( 'Reserved at', 'Campaign', 'Event date', 'Place', 'Item', 'Quantity', 'Name', 'Email', 'Phone', 'Confirmation', 'Status', 'Attended' ) );
+		WPEL_Util::csv_row( $out, array( 'Reserved at', 'Campaign', 'Event date', 'Place', 'Item', 'Quantity', 'Name', 'Email', 'Phone', 'Confirmation', 'Status', 'Attended' ) );
 		foreach ( $rows as $row ) {
 			$cells = array( $row->created_at, $row->event_title, $row->event_start, $row->location, $row->item_name, (int) $row->qty, $row->name, $row->email, $row->phone, $row->confirmation, $row->status, '' ); // Attended: left blank to tick on the day.
-			fputcsv( $out, array_map( array( 'WPEL_Util', 'csv_safe' ), array_map( 'strval', $cells ) ) );
+			WPEL_Util::csv_row( $out, $cells );
 		}
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		WPEL_Audit::log( 'export', 'reservation', 0, count( $rows ) . ' rows' );
 		exit;
 	}
 }

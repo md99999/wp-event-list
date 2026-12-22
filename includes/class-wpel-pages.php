@@ -101,7 +101,9 @@ class WPEL_Pages {
 		if ( self::current_template( $id ) === $file ) {
 			return true;
 		}
-		update_post_meta( $id, '_wp_page_template', $file );
+		if ( false === update_post_meta( $id, '_wp_page_template', $file ) ) {
+			return new WP_Error( 'wpel_db', __( 'The page layout could not be saved.', 'wp-event-list' ) );
+		}
 		WPEL_Audit::log( 'page_template', 'page', (int) $id, $file );
 		return true;
 	}
@@ -120,7 +122,10 @@ class WPEL_Pages {
 	public static function setup() {
 		$id = self::page_id();
 		if ( $id ) {
-			update_option( self::OPTION, $id, false );
+			if ( absint( get_option( self::OPTION, 0 ) ) !== $id ) {
+				update_option( self::OPTION, $id, false );
+				WPEL_Audit::log( 'page_link', 'page', $id, 'Existing page used as the Event List page' );
+			}
 			self::apply_template( $id );
 			return $id;
 		}
@@ -137,6 +142,7 @@ class WPEL_Pages {
 			true
 		);
 		if ( is_wp_error( $new ) ) {
+			WPEL_Audit::log( 'page_create_failed', 'page', 0, self::TITLE );
 			return $new;
 		}
 		update_option( self::OPTION, (int) $new, false );

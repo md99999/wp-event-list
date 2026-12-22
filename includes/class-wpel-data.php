@@ -70,7 +70,11 @@ class WPEL_Data {
 	public static function own_event( $id ) {
 		$id = WPEL_Util::id( $id ); // Strict: "2abc", "-2", "2.0" and arrays are refused, not coerced.
 		$ev = $id ? self::event( $id ) : null;
-		return WPEL_Access::can_event( $ev ) ? $ev : null;
+		if ( WPEL_Access::can_event( $ev ) ) {
+			return $ev;
+		}
+		WPEL_Access::log_denied( $ev );
+		return null;
 	}
 
 	/**
@@ -270,22 +274,21 @@ class WPEL_Data {
 			$data['owner_id'] = $owner;
 			$fmt[]            = '%d';
 		}
-		$t   = WPEL_DB::table( 'events' );
-		// $wpdb formats would turn null into ''; write NULL explicitly after the save.
-		$nulls = array_keys( array_filter( array( 'signup_open' => null === $open, 'signup_close' => null === $close ) ) );
+		$t   = WPEL_DB::table( 'events' ); // $wpdb->insert() and update() write a null value as SQL NULL.
 
 		if ( $id ) {
 			$before = self::event( $id );
 			if ( ! $before ) {
 				return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
 			}
-			if ( $owner && (int) $before->owner_id !== $owner ) {
-				WPEL_Audit::log( 'event_owner', 'event', $id, 'owner ' . (int) $before->owner_id . ' -> ' . $owner );
-			}
 			if ( false === $wpdb->update( $t, $data, array( 'id' => (int) $id ), $fmt, array( '%d' ) ) ) {
 				return new WP_Error( 'wpel_db', __( 'The campaign could not be saved.', 'wp-event-list' ) );
 			}
-			WPEL_Audit::log( 'event_update', 'event', $id, $title );
+			// Logged only once the change is saved, so the log never reports one that failed.
+			if ( $owner && (int) $before->owner_id !== $owner ) {
+				WPEL_Audit::log( 'event_owner', 'event', $id, 'owner ' . (int) $before->owner_id . ' -> ' . $owner );
+			}
+			WPEL_Audit::log( 'event_update', 'event', $id, $title . ' (' . WPEL_Audit::changes( $before, $data ) . ')' );
 		} else {
 			$data['created_at'] = $data['updated_at'];
 			$data['created_by'] = $data['updated_by'];
@@ -296,10 +299,6 @@ class WPEL_Data {
 			}
 			$id = (int) $wpdb->insert_id;
 			WPEL_Audit::log( 'event_create', 'event', $id, $title );
-		}
-		foreach ( $nulls as $col ) {
-			// $col comes from the fixed list above, never from input.
-			$wpdb->query( $wpdb->prepare( "UPDATE $t SET $col = NULL WHERE id = %d", (int) $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 		return (int) $id;
 	}
@@ -315,19 +314,25 @@ class WPEL_Data {
 		if ( ! $ev ) {
 			return new WP_Error( 'wpel_missing', __( 'That campaign no longer exists.', 'wp-event-list' ) );
 		}
-		$r = WPEL_DB::table( 'reservations' );
-		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $r WHERE event_id = %d", (int) $id ) ) > 0 || WPEL_Attendees::count_for( (int) $id ) > 0 ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			return new WP_Error( 'wpel_in_use', __( 'People have reserved items or signed up to attend this campaign, so it cannot be deleted here. Archive it instead: it leaves the list and the sign-ups stay in the reports. An Administrator can then delete it permanently, with its sign-ups, from the Archived campaigns.', 'wp-event-list' ) );
-		}
+		// Every sign-up locks the campaign row first, so with the lock held the counts
+		// below cannot change before the delete: no sign-up can be left without its campaign.
 		$wpdb->query( 'START TRANSACTION' );
-		$a = $wpdb->delete( WPEL_DB::table( 'items' ), array( 'event_id' => (int) $id ), array( '%d' ) );
-		$b = $wpdb->delete( WPEL_DB::table( 'events' ), array( 'id' => (int) $id ), array( '%d' ) );
-		if ( false === $a || false === $b ) {
+		if ( ! WPEL_Duplicates::lock_event( (int) $id ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return new WP_Error( 'wpel_db', __( 'The campaign could not be deleted.', 'wp-event-list' ) );
 		}
+		if ( self::reservation_count( (int) $id ) > 0 || WPEL_Attendees::count_for( (int) $id ) > 0 ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'wpel_in_use', __( 'People have reserved items or signed up to attend this campaign, so it cannot be deleted here. Archive it instead: it leaves the list and the sign-ups stay in the reports. An Administrator can then delete it permanently, with its sign-ups, from the Archived campaigns.', 'wp-event-list' ) );
+		}
+		$a = $wpdb->delete( WPEL_DB::table( 'items' ), array( 'event_id' => (int) $id ), array( '%d' ) );
+		$b = $wpdb->delete( WPEL_DB::table( 'events' ), array( 'id' => (int) $id ), array( '%d' ) );
+		if ( false === $a || 1 !== (int) $b ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'wpel_db', __( 'The campaign could not be deleted.', 'wp-event-list' ) );
+		}
+		WPEL_Audit::log( 'event_delete', 'event', $id, $ev->title . ' (' . (int) $a . ' items)' );
 		$wpdb->query( 'COMMIT' );
-		WPEL_Audit::log( 'event_delete', 'event', $id, $ev->title );
 		return true;
 	}
 
@@ -403,9 +408,9 @@ class WPEL_Data {
 			$wpdb->query( 'ROLLBACK' );
 			return new WP_Error( 'wpel_db', __( 'The campaign could not be deleted. Nothing was changed.', 'wp-event-list' ) );
 		}
-		$wpdb->query( 'COMMIT' );
 		// The log keeps the title and counts only, never anyone's details.
 		WPEL_Audit::log( 'event_purge', 'event', $id, $ev->title . ' (' . (int) $items . ' items, ' . (int) $res . ' reservations, ' . (int) $att . ' attendance sign-ups)' );
+		$wpdb->query( 'COMMIT' );
 		return array(
 			'items'        => (int) $items,
 			'reservations' => (int) $res,
@@ -492,8 +497,8 @@ class WPEL_Data {
 				return new WP_Error( 'wpel_db', __( 'The campaign could not be copied.', 'wp-event-list' ) );
 			}
 		}
+		WPEL_Audit::log( 'event_duplicate', 'event', $new, 'copy of ' . (int) $ev->id . ': ' . $title . ' (' . count( $items ) . ' items)' );
 		$wpdb->query( 'COMMIT' );
-		WPEL_Audit::log( 'event_duplicate', 'event', $new, 'copy of ' . (int) $ev->id . ': ' . $title );
 		return $new;
 	}
 
@@ -554,8 +559,8 @@ class WPEL_Data {
 				return new WP_Error( 'wpel_db', __( 'The new order could not be saved.', 'wp-event-list' ) );
 			}
 		}
-		$wpdb->query( 'COMMIT' );
 		WPEL_Audit::log( 'item_reorder', 'event', (int) $ev->id, $pos . ' items' );
+		$wpdb->query( 'COMMIT' );
 		return true;
 	}
 
@@ -623,7 +628,10 @@ class WPEL_Data {
 			if ( 0 === (int) $rows ) {
 				// Either nothing changed, or the new quantity is below what is already reserved.
 				$fresh = self::item( $id );
-				if ( $fresh && (int) $fresh->qty_reserved > $needed ) {
+				if ( ! $fresh ) {
+					return new WP_Error( 'wpel_missing', __( 'That item no longer exists.', 'wp-event-list' ) ); // Deleted meanwhile.
+				}
+				if ( (int) $fresh->qty_reserved > $needed ) {
 					return new WP_Error(
 						'wpel_below',
 						sprintf(
@@ -634,7 +642,17 @@ class WPEL_Data {
 					);
 				}
 			}
-			WPEL_Audit::log( 'item_update', 'item', $id, $name . ' x' . $needed );
+			$changes = WPEL_Audit::changes(
+				$item,
+				array(
+					'name'        => $name,
+					'description' => $desc,
+					'image_url'   => $image,
+					'qty_needed'  => $needed,
+					'sort_order'  => $sort,
+				)
+			);
+			WPEL_Audit::log( 'item_update', 'item', $id, $name . ' x' . $needed . ' (' . $changes . ')' );
 			return (int) $id;
 		}
 		$ok = $wpdb->insert(
@@ -672,11 +690,22 @@ class WPEL_Data {
 			return new WP_Error( 'wpel_missing', __( 'That item no longer exists.', 'wp-event-list' ) );
 		}
 		$r = WPEL_DB::table( 'reservations' );
+		// Locked as in delete_event(), so nobody can reserve the item between the count and the delete.
+		$wpdb->query( 'START TRANSACTION' );
+		if ( ! WPEL_Duplicates::lock_event( (int) $item->event_id ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'wpel_db', __( 'The item could not be deleted.', 'wp-event-list' ) );
+		}
 		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $r WHERE item_id = %d", (int) $id ) ) > 0 ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->query( 'ROLLBACK' );
 			return new WP_Error( 'wpel_in_use', __( 'This item has reservations, so it cannot be deleted. Cancel them in the report first, or close the campaign.', 'wp-event-list' ) );
 		}
-		$wpdb->delete( WPEL_DB::table( 'items' ), array( 'id' => (int) $id ), array( '%d' ) );
-		WPEL_Audit::log( 'item_delete', 'item', $id, $item->name );
+		if ( 1 !== (int) $wpdb->delete( WPEL_DB::table( 'items' ), array( 'id' => (int) $id ), array( '%d' ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'wpel_db', __( 'The item could not be deleted.', 'wp-event-list' ) );
+		}
+		WPEL_Audit::log( 'item_delete', 'item', $id, $item->name . ' (campaign ' . (int) $item->event_id . ')' );
+		$wpdb->query( 'COMMIT' );
 		return true;
 	}
 }

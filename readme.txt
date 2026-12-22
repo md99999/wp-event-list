@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -88,6 +88,13 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.8.0 =
+* Security: a specially crafted visitor name could place a formula in the CSV exports. Fixed; please update before opening an export in a spreadsheet.
+* The event log now records every change and which fields changed, plus refused and failed attempts, upgrades, permission changes and privacy exports. It never holds visitors' names, emails, phones or IP addresses.
+* Deleting a campaign or item can no longer collide with a sign-up at the same moment.
+* Privacy erase also removes the link to the person's WordPress account.
+* A second permission check protects every change where the data is saved.
+
 = 1.7.0 =
 * Installation health now warns when development files (the GitHub Actions workflows in .github, Composer, PHPCS, tests) are in the plugin folder, and its web check tells you if any of them can be downloaded from your site.
 * Tested with WordPress 7.2.
@@ -149,6 +156,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.8.0 =
+Security update: fixes a formula injection in the CSV exports. No database or permission changes.
 
 = 1.7.0 =
 Adds a health check for development files left in the plugin folder. Tested with WordPress 7.2. No database or permission changes.

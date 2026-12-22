@@ -3,7 +3,7 @@
  * Plugin Name:       WP Event List
  * Plugin URI:        https://github.com/md99999/wp-event-list
  * Description:       Event sign-up lists (Angel Tree, covered dish supper ...): admins list the items and quantities an event needs, and visitors reserve what they will bring or sign up to attend.
- * Version:           1.7.0
+ * Version:           1.8.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Bill Mantz
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // No direct access.
 }
 
-define( 'WPEL_VERSION', '1.7.0' );
+define( 'WPEL_VERSION', '1.8.0' );
 define( 'WPEL_DB_VERSION', '6' );
 define( 'WPEL_FILE', __FILE__ );
 define( 'WPEL_DIR', plugin_dir_path( __FILE__ ) );
@@ -57,6 +57,7 @@ if ( is_admin() ) {
 }
 
 register_activation_hook( __FILE__, array( 'WPEL_DB', 'activate' ) );
+register_deactivation_hook( __FILE__, array( 'WPEL_DB', 'deactivate' ) );
 
 add_action( 'init', array( 'WPEL_DB', 'maybe_upgrade' ), 5 ); // At init, so translated defaults load without a notice.
 add_action( 'init', array( 'WPEL_Public', 'init' ) );

@@ -111,7 +111,22 @@ class WPEL_Settings {
 		return $out;
 	}
 
+	/**
+	 * Save the settings. Administrators only, checked here again as well as in
+	 * the form handler.
+	 *
+	 * @return true|WP_Error
+	 */
 	public static function save( array $values ) {
-		update_option( self::OPTION, array_intersect_key( $values, self::defaults() ), false );
+		$allowed = WPEL_Access::check( 'manage_options' );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
+		$values = array_intersect_key( $values, self::defaults() );
+		update_option( self::OPTION, $values, false ); // Also false when nothing changed, so read back instead.
+		if ( get_option( self::OPTION ) !== $values ) {
+			return new WP_Error( 'wpel_db', __( 'The settings could not be saved.', 'wp-event-list' ) );
+		}
+		return true;
 	}
 }

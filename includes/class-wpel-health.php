@@ -385,7 +385,7 @@ class WPEL_Health {
 		if ( $engines ) {
 			return self::row( $label, 'warning', __( 'These tables do not use InnoDB, so reservations cannot run in transactions or lock rows, and two people could take the last item at the same moment. Ask your host to convert them to InnoDB.', 'wp-event-list' ), $engines );
 		}
-		return self::row( $label, 'ok', __( 'All four plugin tables exist and use InnoDB.', 'wp-event-list' ) );
+		return self::row( $label, 'ok', __( 'All five plugin tables exist and use InnoDB.', 'wp-event-list' ) );
 	}
 
 	private static function check_db_version() {

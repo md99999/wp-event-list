@@ -97,6 +97,7 @@ class WPEL_Attendees {
 		$rows = self::insert_row( $event_id, $party, $person, $code );
 		if ( 1 === $rows ) {
 			$id = (int) $wpdb->insert_id; // Read straight after the insert.
+			WPEL_Audit::log( 'attend', 'attendee', $id, 'event ' . $event_id . ' x' . $party ); // Same transaction as the sign-up.
 			$wpdb->query( 'COMMIT' );
 		} else {
 			$wpdb->query( 'ROLLBACK' );
@@ -109,7 +110,6 @@ class WPEL_Attendees {
 			$reason = self::closed_reason( WPEL_Data::event( $event_id ) );
 			return new WP_Error( 'wpel_closed', '' !== $reason ? $reason : __( 'The event changed while you were filling in the form. Please check the number of people and try again.', 'wp-event-list' ) );
 		}
-		WPEL_Audit::log( 'attend', 'attendee', $id, 'event ' . $event_id . ' x' . $party );
 		return array(
 			'id'           => $id,
 			'confirmation' => $code,
@@ -269,19 +269,20 @@ class WPEL_Attendees {
 			wp_die( esc_html__( 'You do not have permission to do that.', 'wp-event-list' ), 403 );
 		}
 		$rows = self::report( $f );
+		// Logged first: PHP may stop as soon as the browser drops the download, after personal data was sent.
+		WPEL_Audit::log( 'export', 'attendee', 0, WPEL_Reservations::export_details( $f, count( $rows ) ) );
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'X-Content-Type-Options: nosniff' );
 		header( 'Content-Disposition: attachment; filename="event-list-attendees-' . gmdate( 'Y-m-d' ) . '.csv"' );
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- UTF-8 BOM so Excel reads accents.
-		fputcsv( $out, array( 'Signed up at', 'Campaign', 'Event date', 'Place', 'People', 'Name', 'Email', 'Phone', 'Confirmation', 'Status', 'Attended' ) );
+		WPEL_Util::csv_row( $out, array( 'Signed up at', 'Campaign', 'Event date', 'Place', 'People', 'Name', 'Email', 'Phone', 'Confirmation', 'Status', 'Attended' ) );
 		foreach ( $rows as $row ) {
 			$cells = array( $row->created_at, $row->event_title, $row->event_start, $row->location, (int) $row->party_size, $row->name, $row->email, $row->phone, $row->confirmation, $row->status, '' ); // Attended: left blank to tick on the day.
-			fputcsv( $out, array_map( array( 'WPEL_Util', 'csv_safe' ), array_map( 'strval', $cells ) ) );
+			WPEL_Util::csv_row( $out, $cells );
 		}
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		WPEL_Audit::log( 'export', 'attendee', 0, count( $rows ) . ' rows' );
 		exit;
 	}
 }

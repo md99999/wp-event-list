@@ -4,7 +4,24 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-22
+
 ### Security
+
+- **CSV exports: a visitor's name could break out of its cell.** PHP's CSV writer treats a backslash as an escape by default, so a name such as `Pat \",=1+1` closed its cell early in a spreadsheet and put a formula in the next one, past the existing formula protection. Both exports now write standard CSV (`WPEL_Util::csv_row()`). Anyone who can use the public form could submit such a name; sites that open the exports in a spreadsheet should update.
+- **Exports are logged before the file is sent.** The entry was written last, so a download dropped part way could leave with names and emails and no log entry.
+- **Deleting a campaign or item cannot race a sign-up.** The check that nobody has signed up and the delete now run in one transaction with the campaign row locked, the same lock every sign-up takes. Before, a sign-up landing between the two could be left without its campaign or item.
+- **Privacy erase also removes the link to the person's WordPress account** (`user_id`), and reports a database error instead of saying everything was erased.
+- Saving settings checks `manage_options` again in the data layer.
+
+### Event log
+
+- **Every change is logged, with what changed.** Campaign, item and settings updates name the changed fields with old and new values (long text is named, not copied).
+- New entries: plugin activated, deactivated and uninstalled; database upgrades; capabilities granted or revoked; Event List Manager role created; Event List page linked or checked; health check run; privacy exports.
+- Refused and failed attempts: `access_denied` (an admin action without the capability, or another owner's campaign), `rate_limited`, `captcha_refused` and `save_failed` (a database error). At most 10 of each kind per person per hour, so they cannot flood the log.
+- Sign-ups, cancellations, deletes, duplicates and reorders write their entry inside the same transaction as the change: both are saved or neither is.
+- Entries are written only after a save succeeds. Before, an owner change and some settings were logged first, an item delete was logged even if the database refused it, and an update of an item someone else had just deleted was reported as saved.
+- Uninstalling with *Delete data* on removes the log too, so one line (user id only) goes to the PHP error log.
 
 - **Permission audit.** Every restricted action was checked for a WordPress capability check in the code that handles the request. The admin-post dispatcher already checked method, nonce and capability for all 16 actions, and the screens already checked each page's capability; no action was found protected only by a hidden button or only by a nonce. Hardening from the audit:
   - **Defence in depth in the data layer.** Campaign and item writes (save, delete, archive, restore, duplicate, reorder) now also need `wpel_manage`, reservation and attendee cancels need `wpel_reports`, the reports return nothing without `wpel_reports`, and both CSV exports stop with 403 without it. Previously only permanent delete re-checked here.
@@ -14,7 +31,13 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 
 ### Added
 
+- New `tools/tests/audit-test.php` (853 checks): runs every admin action, public form and privacy tool and compares every table before and after, so each one is confirmed to write only the tables listed for it and to log what it did; refused and failed attempts change nothing; no personal data reaches the log; both CSV exports are read back as a spreadsheet would; and a scan of the source lists every database write by function and table. A new action, or a write to another table, fails until it is reviewed there.
+- The other tests now use the real event log class instead of a stand-in.
 - New `tools/tests/permissions-test.php` (263 checks): for every admin action, GET, missing, wrong, array and other-record nonces are refused, and a valid nonce without the capability is refused for a user holding every other capability, a Subscriber and a visitor; every screen refuses a user without its capability; the data layer refuses each write and personal-data read without its capability and changes nothing; no AJAX, nopriv, REST or XML-RPC endpoint exists. The test fails if an action is added without a reviewed capability.
+
+### Fixed
+
+- The health check said "four" plugin tables (there are five), and README's table list left out `wp_wpel_attendees`.
 
 ## [1.7.0] - 2026-12-17
 

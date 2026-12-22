@@ -91,6 +91,10 @@ class WPEL_Privacy {
 				),
 			);
 		}
+		if ( $data ) {
+			// Counts only: naming the person would put personal data in the log.
+			WPEL_Audit::log( 'privacy_export', 'privacy', 0, count( $rows ) . ' reservations, ' . count( $atts ) . ' attendance sign-ups' );
+		}
 		return array(
 			'data' => $data,
 			'done' => count( $rows ) < self::PAGE_SIZE && count( $atts ) < self::PAGE_SIZE,
@@ -104,35 +108,43 @@ class WPEL_Privacy {
 			return array( 'items_removed' => false, 'items_retained' => false, 'messages' => array(), 'done' => true );
 		}
 		$removed = false;
+		$failed  = false;
 		$done    = true;
 		// Fixed list of tables; always page 1, since erased rows no longer match the email.
 		foreach ( array( 'reservations' => 'reservation', 'attendees' => 'attendee' ) as $table => $type ) {
 			$t   = WPEL_DB::table( $table );
 			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM $t WHERE email = %s LIMIT %d", $email, self::PAGE_SIZE ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$erased = 0;
 			foreach ( $ids as $id ) {
 				$ok = $wpdb->update(
 					$t,
 					array(
-						'name'  => __( '[erased]', 'wp-event-list' ),
-						'email' => '',
-						'phone' => '',
+						'name'    => __( '[erased]', 'wp-event-list' ),
+						'email'   => '',
+						'phone'   => '',
+						'user_id' => 0, // The account would still identify the person.
 					),
 					array( 'id' => (int) $id ),
-					array( '%s', '%s', '%s' ),
+					array( '%s', '%s', '%s', '%d' ),
 					array( '%d' )
 				);
-				$removed = $removed || ( false !== $ok );
+				if ( false === $ok ) {
+					$failed = true;
+				} else {
+					$removed = true;
+					++$erased;
+				}
 			}
 			if ( $ids ) {
-				WPEL_Audit::log( 'privacy_erase', $type, 0, count( $ids ) . ' rows' );
+				WPEL_Audit::log( 'privacy_erase', $type, 0, $erased . ' of ' . count( $ids ) . ' rows' );
 			}
 			$done = $done && count( $ids ) < self::PAGE_SIZE;
 		}
 		return array(
 			'items_removed'  => $removed,
-			'items_retained' => false,
-			'messages'       => array(),
-			'done'           => $done,
+			'items_retained' => $failed,
+			'messages'       => $failed ? array( __( 'Some Event List sign-ups could not be erased because of a database error. Please run the erasure again.', 'wp-event-list' ) ) : array(),
+			'done'           => $done || $failed, // Rows that fail would match again on every page: stop and report instead.
 		);
 	}
 

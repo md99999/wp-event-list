@@ -183,7 +183,7 @@ $secret_values = array( 'http://spam.example', 'Pat Doe', 'pat@example.com', '55
 
 foreach ( array( 'reserve', 'attend' ) as $kind ) {
 	wpel_reset( array( 'rate_limit' => 100 ) );
-	WPEL_Audit::$entries = array();
+	wpel_audit_clear();
 	$ev   = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
 	$item = $db()->add_item( $ev, 50, 0 );
 	$id   = 'attend' === $kind ? $ev : $item;
@@ -210,11 +210,11 @@ foreach ( array( 'reserve', 'attend' ) as $kind ) {
 		'old 1.5.0 stamp'      => array( array( 'wpel_ts' => ( time() - 10 ) . '.' . substr( wp_hash( 'wpel_ts|' . ( time() - 10 ) . '|' . $id ), 0, 20 ) ), 'time' ),
 	);
 	foreach ( $trips as $why => $case ) {
-		WPEL_Audit::$entries = array();
+		wpel_audit_clear();
 		$o = wpel_bot_submit( $kind, $id, $case[0] );
 		wpel_check( null === $o['redirect'] && 2 === $rows(), "$kind: $why refused, nothing stored" );
 		wpel_check( array( $generic[ $kind ] ) === $o['errors'], "$kind: $why shows only the generic message" );
-		$e = WPEL_Audit::$entries;
+		$e = wpel_audit_entries();
 		wpel_check( 1 === count( $e ) && 'bot_blocked' === $e[0][0] && (int) $id === (int) $e[0][2] && ( 'attend' === $kind ? 'event' : 'item' ) === $e[0][1], "$kind: $why is logged once against the record" );
 		wpel_check( $e && false !== strpos( $e[0][3], $case[1] . ' check failed' ), "$kind: $why log names the {$case[1]} check" );
 		$leak = false;
@@ -235,20 +235,20 @@ foreach ( array( 'reserve', 'attend' ) as $kind ) {
 	wpel_check( array( $generic[ $kind ] ) === $o['errors'], "$kind: no field errors are shown to a bot" );
 
 	// The nonce is still checked first.
-	WPEL_Audit::$entries = array();
+	wpel_audit_clear();
 	$o = wpel_bot_submit( $kind, $id, array( '_wpel_nonce' => 'forged', 'wpel_website' => 'x' ) );
-	wpel_check( null === $o['redirect'] && 2 === $rows() && ! WPEL_Audit::$entries, "$kind: forged nonce refused before the bot checks" );
+	wpel_check( null === $o['redirect'] && 2 === $rows() && ! wpel_audit_entries(), "$kind: forged nonce refused before the bot checks" );
 }
 
 // Log flood cap: at most BOT_LOG_LIMIT entries per visitor per hour; refusals continue.
 wpel_reset();
-WPEL_Audit::$entries = array();
+wpel_audit_clear();
 $ev   = $db()->add_event();
 $item = $db()->add_item( $ev, 50, 0 );
 for ( $i = 0; $i < 25; $i++ ) {
 	$o = wpel_bot_submit( 'reserve', $item, array( 'wpel_website' => 'spam' ) );
 }
-wpel_check( WPEL_Public::BOT_LOG_LIMIT === count( WPEL_Audit::$entries ), 'log entries capped at ' . WPEL_Public::BOT_LOG_LIMIT . ' per visitor per hour' );
+wpel_check( WPEL_Public::BOT_LOG_LIMIT === count( wpel_audit_entries() ), 'log entries capped at ' . WPEL_Public::BOT_LOG_LIMIT . ' per visitor per hour' );
 wpel_check( null === $o['redirect'] && 0 === $db()->reservation_count(), 'bots are still refused after the log cap' );
 // The log cap uses its own bucket: a person on the same connection can still reserve.
 $o = wpel_bot_submit( 'reserve', $item, array() );

@@ -52,6 +52,16 @@ class WPEL_Access {
 	}
 
 	/**
+	 * Log an attempt to open or change another owner's campaign while limited
+	 * to one's own. The visitor is only told the campaign does not exist.
+	 */
+	public static function log_denied( $event ) {
+		if ( is_object( $event ) && isset( $event->id ) ) {
+			WPEL_Audit::log_capped( 'access_denied', 'event', (int) $event->id, 'Refused: another owner\'s campaign' );
+		}
+	}
+
+	/**
 	 * Defence in depth: the data layer checks the capability again, so a
 	 * write or a read of personal data is refused even if a future caller
 	 * forgets the check the admin-post dispatcher already makes. Never a
