@@ -269,6 +269,8 @@ The report shows up to the newest 5,000 rows at once; use the filters to narrow 
 
 **Event List > Attendees Report** works just like the Reservations Report, for attendance sign-ups. It shows the **People** in each party and, above the table, the number of sign-ups and the total number of people attending. You can filter, search, **Cancel** a sign-up and **Download CSV** (with a blank **Attended** column). There is also a link to the **Printable check-in sheet**.
 
+The newest sign-ups come first. Click the **Name** heading to sort by name from A to Z, and click it again for Z to A. Click **Signed up at** to go back to newest first. The order stays when you filter, and **Download CSV** uses it too. Names sort as people typed them, so "Pat Doe" is under P.
+
 ## 13. Check-in Sheet
 
 **Event List > Check-in Sheet** prints a list for the door on the day.

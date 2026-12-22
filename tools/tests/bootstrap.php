@@ -531,6 +531,17 @@ class WPEL_Test_WPDB {
 				}
 				$out[] = $r;
 			}
+			// Attendees by name (1.10.0): case-insensitive, like the table's collation, then id.
+			if ( preg_match( '/ ORDER BY a\.name (ASC|DESC), a\.id \1 LIMIT %d$/', $sql, $o ) ) {
+				usort(
+					$out,
+					function ( $x, $y ) use ( $o ) {
+						$c = strcasecmp( $x->name, $y->name );
+						$c = 0 !== $c ? $c : (int) $x->id <=> (int) $y->id;
+						return 'ASC' === $o[1] ? $c : -$c;
+					}
+				);
+			}
 			return $out;
 		}
 		throw new LogicException( 'Unknown get_results: ' . $sql );

@@ -405,15 +405,7 @@ class WPEL_Admin {
 		} else {
 			WPEL_Util::notice( __( 'Attendance sign-up cancelled.', 'wp-event-list' ) );
 		}
-		$back = WPEL_Attendees::filters_from( self::posted() );
-		$args = array_filter(
-			array(
-				'event_id' => $back['event_id'],
-				'status'   => $back['status'],
-				's'        => $back['search'],
-			)
-		);
-		self::go( 'wpel-attendees', $args );
+		self::go( 'wpel-attendees', WPEL_Attendees::query_args( WPEL_Attendees::filters_from( self::posted() ) ) );
 	}
 
 	private static function handle_export_attendees() {
