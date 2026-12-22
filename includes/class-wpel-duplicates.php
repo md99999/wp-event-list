@@ -171,6 +171,62 @@ class WPEL_Duplicates {
 	}
 
 	/* ------------------------------------------------------------------
+	 * Possible repeat sign-ups (1.8.2): flag, never block.
+	 *
+	 * A sign-up that passes the duplicate check has an email and phone not
+	 * on file for that event (or item). If the same visitor (same login, or
+	 * same connection when not logged in) already signed up for it in the
+	 * last REPEAT_WINDOW seconds, it may be one person using new details,
+	 * or a family or office sharing a connection. The sign-up goes through
+	 * and a "possible_repeat" entry is written to the event log with record
+	 * ids only, for staff to judge. Nothing about the visitor is stored but
+	 * a transient named by a keyed hash (wp_hash) of the visitor and the
+	 * event or item, holding the earlier record id, for REPEAT_WINDOW.
+	 * ---------------------------------------------------------------- */
+
+	/** How long a visitor's sign-up is remembered for the flag: 24 hours. */
+	const REPEAT_WINDOW = 86400;
+
+	/**
+	 * Note a saved sign-up; log a possible repeat if this visitor signed up
+	 * for the same event (attend) or item (reserve) within the window.
+	 *
+	 * @param string $kind      'attend' or 'reserve' (fixed by the caller).
+	 * @param int    $target_id Campaign id (attend) or item id (reserve).
+	 * @param int    $row_id    The attendee or reservation row just saved.
+	 * @return bool True when a possible repeat was logged.
+	 */
+	public static function note_signup( $kind, $target_id, $row_id ) {
+		$kind      = 'attend' === $kind ? 'attend' : 'reserve';
+		$target_id = (int) $target_id;
+		$row_id    = (int) $row_id;
+		if ( $target_id < 1 || $row_id < 1 || ! self::enabled() ) {
+			return false;
+		}
+		$key  = 'wpel_rpt_' . substr( wp_hash( 'repeat|' . $kind . '|' . $target_id . '|' . WPEL_Util::visitor_id() ), 0, 32 );
+		$prev = get_transient( $key );
+		set_transient( $key, $row_id, self::REPEAT_WINDOW );
+		$prev = is_int( $prev ) || ( is_string( $prev ) && ctype_digit( $prev ) ) ? (int) $prev : 0;
+		if ( $prev < 1 || $prev === $row_id ) {
+			return false;
+		}
+		$type = 'attend' === $kind ? 'attendee' : 'reservation';
+		WPEL_Audit::log_capped(
+			'possible_repeat',
+			$type,
+			$row_id,
+			sprintf(
+				'Possible repeat sign-up: the same visitor (same login, or same connection) already signed up for this %1$s %2$d as %3$s %4$d within 24 hours, then again with a different email and phone. Allowed; check both if needed.',
+				'attend' === $kind ? 'event' : 'item',
+				$target_id,
+				$type,
+				$prev
+			)
+		);
+		return true;
+	}
+
+	/* ------------------------------------------------------------------
 	 * Visitor messages. None names the detail that matched or echoes a value.
 	 * ---------------------------------------------------------------- */
 

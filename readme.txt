@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.1
+Stable tag: 1.8.2
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -88,6 +88,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.8.2 =
+* New: when the same visitor (same login, or same internet connection) signs up again for the same event or item with a different email and phone, the sign-up still goes through but a "possible repeat sign-up" entry is added to the event log for your staff to check. No IP address or personal details are stored.
+
 = 1.8.1 =
 * Fix: signing up a second person while logged in to WordPress (for example an administrator testing the form, or a parent signing up family members) was refused with "already signed up", even with a new name, email and phone. Email address and phone number now decide who is the same person; the logged-in account no longer does.
 
@@ -160,6 +163,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.8.2 =
+Flags possible repeat sign-ups from the same visitor in the event log. Nothing is blocked. No database or permission changes.
 
 = 1.8.1 =
 Fixes "already signed up" being shown to logged-in users who sign up a second person with new details. No database or permission changes.

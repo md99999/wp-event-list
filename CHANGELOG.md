@@ -4,6 +4,15 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-22
+
+### Added
+
+- **Possible repeat sign-ups are flagged, never blocked.** When the same visitor (the same login, or the same connection when not logged in) signs up again for the same event, or the same item, within 24 hours with an email and phone not already on file, the sign-up goes through and a `possible_repeat` entry is written to the event log naming the new and the earlier record ids. Families, offices and phone carriers often share one IP address, so blocking would turn real people away; staff decide instead.
+- No IP address or personal detail is stored: the visitor is recognised by a 24-hour transient whose name is a keyed hash (`wp_hash`) of the visitor and the event or item, holding only the earlier record id. Entries are capped at 10 per visitor per hour. Off when *Block duplicate sign-ups* is off. A blocked duplicate is not flagged as well.
+- `WPEL_Util::visitor_id()`: the per-visitor key the rate limit already used, now shared.
+- `same-person-test.php` gains scenario 3 (20 checks): same connection or login with new details is allowed and flagged against the earlier sign-up; a third is flagged against the second; different visitors, a different event, different items and blocked duplicates are not flagged; nothing personal in the log or the stored keys; the cap; off with blocking off.
+
 ## [1.8.1] - 2026-12-22
 
 ### Fixed
