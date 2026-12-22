@@ -171,7 +171,7 @@ class WPEL_Duplicates {
 	}
 
 	/* ------------------------------------------------------------------
-	 * Possible repeat sign-ups (1.8.2): flag, never block.
+	 * Possible repeat sign-ups (1.9.0): flag, never block.
 	 *
 	 * A sign-up that passes the duplicate check has an email and phone not
 	 * on file for that event (or item). If the same visitor (same login, or

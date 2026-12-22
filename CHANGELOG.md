@@ -4,7 +4,7 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 
 ## [Unreleased]
 
-## [1.8.2] - 2026-12-22
+## [1.9.0] - 2026-12-22
 
 ### Added
 

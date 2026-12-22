@@ -259,7 +259,7 @@ class WPEL_Public {
 			return;
 		}
 
-		// 1.8.2: same visitor, same item (or event), new details: flag it, never block.
+		// 1.9.0: same visitor, same item (or event), new details: flag it, never block.
 		WPEL_Duplicates::note_signup( 'reserve', $item_id, (int) $result['id'] );
 		if ( ! empty( $result['attendee_id'] ) ) {
 			WPEL_Duplicates::note_signup( 'attend', (int) $item->event_id, (int) $result['attendee_id'] );
@@ -386,7 +386,7 @@ class WPEL_Public {
 			return;
 		}
 
-		WPEL_Duplicates::note_signup( 'attend', $event_id, (int) $result['id'] ); // 1.8.2: flag, never block.
+		WPEL_Duplicates::note_signup( 'attend', $event_id, (int) $result['id'] ); // 1.9.0: flag, never block.
 
 		$token = wp_generate_password( 32, false, false );
 		set_transient( 'wpel_aconf_' . $token, (int) $result['id'], self::TOKEN_TTL );

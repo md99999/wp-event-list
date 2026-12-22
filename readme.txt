@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.2
+Stable tag: 1.9.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -88,7 +88,7 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
-= 1.8.2 =
+= 1.9.0 =
 * New: when the same visitor (same login, or same internet connection) signs up again for the same event or item with a different email and phone, the sign-up still goes through but a "possible repeat sign-up" entry is added to the event log for your staff to check. No IP address or personal details are stored.
 
 = 1.8.1 =
@@ -164,7 +164,7 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Upgrade Notice ==
 
-= 1.8.2 =
+= 1.9.0 =
 Flags possible repeat sign-ups from the same visitor in the event log. Nothing is blocked. No database or permission changes.
 
 = 1.8.1 =

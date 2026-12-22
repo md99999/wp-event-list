@@ -222,7 +222,7 @@ foreach ( $rule as $r ) {
 }
 
 /* =====================================================================
- * Scenario 3 (1.8.2): the same visitor signs up again with NEW details.
+ * Scenario 3 (1.9.0): the same visitor signs up again with NEW details.
  * Not refused (it may be a family or office sharing a connection), but a
  * "possible_repeat" entry goes to the event log for staff to check.
  * ================================================================== */
