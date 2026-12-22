@@ -221,4 +221,100 @@ foreach ( $rule as $r ) {
 	wpel_check( $r[2] === $got, 'rule: ' . $r[3] . ' => ' . ( $r[2] ? 'same person' : 'different person' ) );
 }
 
+/* =====================================================================
+ * Scenario 3 (1.9.0): the same visitor signs up again with NEW details.
+ * Not refused (it may be a family or office sharing a connection), but a
+ * "possible_repeat" entry goes to the event log for staff to check.
+ * ================================================================== */
+$repeats = function () {
+	return array_values(
+		array_filter(
+			wpel_audit_entries(),
+			function ( $e ) {
+				return 'possible_repeat' === $e[0];
+			}
+		)
+	);
+};
+
+// Same connection (not logged in), new email and phone.
+$ev = wpel_new_event();
+$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+wpel_submit( 'attend', $ev, $pat );
+wpel_check( array() === $repeats(), 'repeat flag: a first sign-up is not flagged' );
+$o = wpel_submit( 'attend', $ev, $sam ); // wpel_submit() always posts from 203.0.113.9.
+$flags = $repeats();
+wpel_check( wpel_confirmed( $o ) && 2 === count( wpel_active( $ev ) ), 'repeat flag: same connection, new details is still signed up (never blocked)' );
+wpel_check( 1 === count( $flags ), 'repeat flag: one "possible_repeat" entry logged' );
+wpel_check( isset( $flags[0] ) && 'attendee' === $flags[0][1] && 2 === (int) $flags[0][2], 'repeat flag: the entry points at the new sign-up (#2)' );
+wpel_check( isset( $flags[0] ) && false !== strpos( $flags[0][3], "event $ev" ) && false !== strpos( $flags[0][3], 'attendee 1' ), 'repeat flag: the entry names the event and the earlier sign-up (#1)' );
+$blob = serialize( wpel_audit_entries() ) . serialize( $GLOBALS['wpel_t']['transients'] );
+foreach ( array( 'Pat', 'Sam', 'pat@example.com', 'sam@example.com', '555', '203.0.113.9' ) as $secret ) {
+	wpel_check( false === strpos( $blob, $secret ), "repeat flag: neither the log nor the stored keys hold \"$secret\"" );
+}
+
+// A third sign-up from the same connection is flagged against the second.
+wpel_submit( 'attend', $ev, array( 'wpel_name' => 'Lee Poe', 'wpel_email' => 'lee@example.com', 'wpel_phone' => '(555) 111-2222' ) );
+$flags = $repeats();
+wpel_check( 2 === count( $flags ) && false !== strpos( $flags[1][3], 'attendee 2' ), 'repeat flag: a third sign-up is flagged against the second' );
+
+// Same login (an organiser signing up family): allowed, flagged.
+$ev = wpel_new_event();
+$GLOBALS['wpel_t']['user'] = 31;
+wpel_submit( 'attend', $ev, $pat );
+$_SERVER['REMOTE_ADDR'] = '198.51.100.7';
+$o = wpel_submit( 'attend', $ev, $sam );
+$GLOBALS['wpel_t']['user'] = 0;
+wpel_check( wpel_confirmed( $o ) && 1 === count( $repeats() ), 'repeat flag: same login, new details: allowed and flagged' );
+
+// Different visitors: not flagged.
+$ev = wpel_new_event();
+$o1 = wpel_submit( 'attend', $ev, $pat );
+$GLOBALS['wpel_t']['user'] = 41; // A different visitor: logged in as someone else.
+$o2 = wpel_submit( 'attend', $ev, $sam );
+$GLOBALS['wpel_t']['user'] = 0;
+wpel_check( wpel_confirmed( $o1 ) && wpel_confirmed( $o2 ) && array() === $repeats(), 'repeat flag: two different visitors are not flagged' );
+
+// Same visitor, different event: not flagged.
+$ev    = wpel_new_event();
+$other = $GLOBALS['wpdb']->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+wpel_submit( 'attend', $ev, $pat );
+wpel_submit( 'attend', $other, $sam );
+wpel_check( array() === $repeats(), 'repeat flag: the same visitor at a different event is not flagged' );
+
+// A refused duplicate is not also flagged (it was blocked, nothing new saved).
+$ev = wpel_new_event();
+wpel_submit( 'attend', $ev, $pat );
+wpel_submit( 'attend', $ev, $pat );
+wpel_check( array() === $repeats() && 1 === count( wpel_active( $ev ) ), 'repeat flag: a blocked duplicate is not flagged as well' );
+
+// Items: same visitor, same item, new details: allowed and flagged; another item: not flagged.
+wpel_fresh();
+$ev = $GLOBALS['wpdb']->add_event();
+$i1 = $GLOBALS['wpdb']->add_item( $ev, 10, 0 );
+$i2 = $GLOBALS['wpdb']->add_item( $ev, 10, 0 );
+$p  = array_diff_key( $pat, array( 'wpel_party' => 1 ) );
+$s2 = array_diff_key( $sam, array( 'wpel_party' => 1 ) );
+wpel_submit( 'reserve', $i1, $p );
+wpel_submit( 'reserve', $i2, $s2 );
+wpel_check( array() === $repeats(), 'repeat flag: one visitor signing up for two different items is not flagged' );
+$o = wpel_submit( 'reserve', $i1, $s2 );
+$flags = $repeats();
+wpel_check( null !== $o['redirect'] && 2 === $GLOBALS['wpdb']->reserved( $i1 ) && 1 === count( $flags ) && 'reservation' === $flags[0][1], 'repeat flag: same item, new details: allowed and flagged against the reservation' );
+
+// Blocking switched off in Settings: no flags either.
+wpel_fresh( array( 'block_duplicates' => 0 ) );
+$ev = $GLOBALS['wpdb']->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+wpel_submit( 'attend', $ev, $pat );
+wpel_submit( 'attend', $ev, $sam );
+wpel_check( array() === $repeats(), 'repeat flag: off when duplicate blocking is off' );
+
+// Flood: at most WPEL_Audit::FLOOD_LIMIT flags per visitor per hour.
+wpel_fresh();
+$ev = $GLOBALS['wpdb']->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
+for ( $n = 0; $n < 15; $n++ ) {
+	wpel_submit( 'attend', $ev, array( 'wpel_name' => 'Guest ' . chr( 65 + $n ), 'wpel_email' => "g$n@example.com", 'wpel_phone' => sprintf( '(555) 300-%04d', $n ) ) );
+}
+wpel_check( WPEL_Audit::FLOOD_LIMIT === count( $repeats() ), 'repeat flag: capped at ' . WPEL_Audit::FLOOD_LIMIT . ' entries per visitor per hour' );
+
 wpel_done();

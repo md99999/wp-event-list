@@ -204,19 +204,29 @@ class WPEL_Util {
 	 *
 	 * @return bool True when this hit is over the limit (refuse it).
 	 */
+	/**
+	 * Who is making this request, for per-visitor keys: "u<user id>" when
+	 * logged in, otherwise "ip<validated IP address>". Callers only ever store
+	 * a keyed hash of it (wp_hash), never the value itself.
+	 */
+	public static function visitor_id() {
+		if ( is_user_logged_in() ) {
+			return 'u' . (int) get_current_user_id();
+		}
+		$ip = '';
+		if ( isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ) {
+			$ip = filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated as an IP.
+		}
+		return 'ip' . ( $ip ? $ip : '' );
+	}
+
 	public static function rate_limited( $bucket, $limit, $window = 3600 ) {
 		$limit  = (int) $limit;
 		$window = max( 1, (int) $window );
 		if ( $limit <= 0 ) {
 			return false;
 		}
-		$who = '';
-		if ( isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ) {
-			$ip  = filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated as an IP.
-			$who = $ip ? $ip : '';
-		}
-		$who   = is_user_logged_in() ? 'u' . get_current_user_id() : 'ip' . $who;
-		$key   = 'wpel_rl_' . substr( wp_hash( sanitize_key( $bucket ) . '|' . $who ), 0, 32 );
+		$key   = 'wpel_rl_' . substr( wp_hash( sanitize_key( $bucket ) . '|' . self::visitor_id() ), 0, 32 );
 		$now   = time();
 		$state = get_transient( $key );
 		if ( ! is_array( $state ) || ! isset( $state[0], $state[1] ) || (int) $state[0] + $window <= $now ) {
