@@ -14,6 +14,12 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 - **Privacy erase also removes the link to the person's WordPress account** (`user_id`), and reports a database error instead of saying everything was erased.
 - Saving settings checks `manage_options` again in the data layer.
 
+- **Permission audit.** Every restricted action was checked for a WordPress capability check in the code that handles the request. The admin-post dispatcher already checked method, nonce and capability for all 16 actions, and the screens already checked each page's capability; no action was found protected only by a hidden button or only by a nonce. Hardening from the audit:
+  - **Defence in depth in the data layer.** Campaign and item writes (save, delete, archive, restore, duplicate, reorder) now also need `wpel_manage`, reservation and attendee cancels need `wpel_reports`, the reports return nothing without `wpel_reports`, and both CSV exports stop with 403 without it. Previously only permanent delete re-checked here.
+  - The action table names its capabilities through `WPEL_DB::CAP` and `WPEL_DB::CAP_REPORTS` instead of repeated strings, so they cannot drift apart.
+  - Deleting an item from another owner's campaign (with *Own campaigns only* on) no longer redirects to that campaign's id; it returns to the list.
+  - The *Delete permanently* panel shows its CSV download buttons only to users with `wpel_reports`, the capability the export checks.
+
 ### Event log
 
 - **Every change is logged, with what changed.** Campaign, item and settings updates name the changed fields with old and new values (long text is named, not copied).
@@ -22,12 +28,6 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 - Sign-ups, cancellations, deletes, duplicates and reorders write their entry inside the same transaction as the change: both are saved or neither is.
 - Entries are written only after a save succeeds. Before, an owner change and some settings were logged first, an item delete was logged even if the database refused it, and an update of an item someone else had just deleted was reported as saved.
 - Uninstalling with *Delete data* on removes the log too, so one line (user id only) goes to the PHP error log.
-
-- **Permission audit.** Every restricted action was checked for a WordPress capability check in the code that handles the request. The admin-post dispatcher already checked method, nonce and capability for all 16 actions, and the screens already checked each page's capability; no action was found protected only by a hidden button or only by a nonce. Hardening from the audit:
-  - **Defence in depth in the data layer.** Campaign and item writes (save, delete, archive, restore, duplicate, reorder) now also need `wpel_manage`, reservation and attendee cancels need `wpel_reports`, the reports return nothing without `wpel_reports`, and both CSV exports stop with 403 without it. Previously only permanent delete re-checked here.
-  - The action table names its capabilities through `WPEL_DB::CAP` and `WPEL_DB::CAP_REPORTS` instead of repeated strings, so they cannot drift apart.
-  - Deleting an item from another owner's campaign (with *Own campaigns only* on) no longer redirects to that campaign's id; it returns to the list.
-  - The *Delete permanently* panel shows its CSV download buttons only to users with `wpel_reports`, the capability the export checks.
 
 ### Added
 
