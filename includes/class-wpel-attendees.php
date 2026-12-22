@@ -31,6 +31,18 @@ class WPEL_Attendees {
 	/** Most rows the report shows or exports in one go. */
 	const REPORT_LIMIT = 5000;
 
+	/**
+	 * Report orders a request may ask for, and the fixed SQL each one stands
+	 * for. A request only ever picks a key, so none of its text reaches the
+	 * query. '' is the default, newest first. The id settles ties, so the
+	 * screen and the CSV always agree.
+	 */
+	const SORTS = array(
+		''          => 'a.created_at DESC, a.id DESC',
+		'name_asc'  => 'a.name ASC, a.id ASC',
+		'name_desc' => 'a.name DESC, a.id DESC',
+	);
+
 	/** Is Sign up to Attend switched on for this campaign? Only the stored integer 1 counts. */
 	public static function enabled( $event ) {
 		return $event && 1 === (int) $event->rsvp_enabled;
@@ -228,7 +240,7 @@ class WPEL_Attendees {
 	/**
 	 * Report rows.
 	 *
-	 * @param array $f event_id (campaign, int), status ('' | active | cancelled), search (string).
+	 * @param array $f event_id (campaign, int), status ('' | active | cancelled), search (string), sort (a SORTS key).
 	 */
 	public static function report( array $f ) {
 		if ( true !== WPEL_Access::check( WPEL_DB::CAP_REPORTS ) ) {
@@ -258,16 +270,32 @@ class WPEL_Attendees {
 			$where[] = '( a.name LIKE %s OR a.email LIKE %s OR a.phone LIKE %s OR a.confirmation LIKE %s )';
 			array_push( $args, $like, $like, $like, $like );
 		}
+		$sort   = isset( $f['sort'] ) && is_string( $f['sort'] ) && isset( self::SORTS[ $f['sort'] ] ) ? $f['sort'] : ''; // Checked here too, whatever the caller passed.
 		$args[] = self::REPORT_LIMIT;
 		$sql    = "SELECT a.*, e.title AS event_title, e.event_start, e.location
 			FROM $a a LEFT JOIN $e e ON e.id = a.event_id
-			WHERE " . implode( ' AND ', $where ) . ' ORDER BY a.created_at DESC, a.id DESC LIMIT %d';
+			WHERE " . implode( ' AND ', $where ) . ' ORDER BY ' . self::SORTS[ $sort ] . ' LIMIT %d';
 		return $wpdb->get_results( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed fragments with placeholders.
 	}
 
-	/** Report filters from the request, validated (same shape as the reservations report). */
+	/** Report filters from the request, validated: the reservations report's, plus the sort order. */
 	public static function filters_from( array $src ) {
-		return WPEL_Reservations::filters_from( $src );
+		$f         = WPEL_Reservations::filters_from( $src );
+		$f['sort'] = WPEL_Util::enum( isset( $src['sort'] ) ? $src['sort'] : '', array_keys( self::SORTS ), '' );
+		return $f;
+	}
+
+	/** Validated filters as request fields for a link, form or redirect back to the report; unset ones are left out. */
+	public static function query_args( array $f ) {
+		return array_filter(
+			array(
+				'event_id' => $f['event_id'] ? (string) $f['event_id'] : '',
+				'status'   => $f['status'],
+				's'        => $f['search'],
+				'sort'     => $f['sort'],
+			),
+			'strlen'
+		);
 	}
 
 	/** Stream the report as CSV. Every cell is formula-neutralised. Exits. */

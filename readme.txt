@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.0
+Stable tag: 1.10.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -88,6 +88,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.10.0 =
+* New: sort the Attendees Report by name. Click the Name heading for A to Z, again for Z to A; click Signed up at for newest first, still the default. Filters keep the order, and the CSV download matches the screen.
+
 = 1.9.0 =
 * New: when the same visitor (same login, or same internet connection) signs up again for the same event or item with a different email and phone, the sign-up still goes through but a "possible repeat sign-up" entry is added to the event log for your staff to check. No IP address or personal details are stored.
 
@@ -163,6 +166,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.10.0 =
+Adds sorting by name to the Attendees Report. No database or permission changes.
 
 = 1.9.0 =
 Flags possible repeat sign-ups from the same visitor in the event log. Nothing is blocked. No database or permission changes.

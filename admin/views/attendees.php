@@ -19,6 +19,7 @@ $wpel_f      = WPEL_Attendees::filters_from(
 		'event_id' => WPEL_Util::get( 'event_id' ),
 		'status'   => WPEL_Util::get( 'status' ),
 		's'        => WPEL_Util::get( 's' ),
+		'sort'     => WPEL_Util::get( 'sort' ),
 	)
 );
 $wpel_rows   = WPEL_Attendees::report( $wpel_f );
@@ -30,19 +31,34 @@ foreach ( $wpel_rows as $wpel_r ) {
 		++$wpel_active;
 	}
 }
-/** Hidden inputs that carry the current filters into a POST form. */
+/** Hidden inputs that carry the current filters and sort into a POST form. */
 $wpel_filter_fields = function () use ( $wpel_f ) {
-	foreach ( array( 'event_id', 'status' ) as $k ) {
-		echo '<input type="hidden" name="wpel[' . esc_attr( $k ) . ']" value="' . esc_attr( (string) $wpel_f[ $k ] ) . '">';
+	foreach ( WPEL_Attendees::query_args( $wpel_f ) as $k => $v ) {
+		echo '<input type="hidden" name="wpel[' . esc_attr( $k ) . ']" value="' . esc_attr( $v ) . '">';
 	}
-	echo '<input type="hidden" name="wpel[s]" value="' . esc_attr( $wpel_f['search'] ) . '">';
 };
+/** This report's address with the same filters in another order. */
+$wpel_sort_url = function ( $sort ) use ( $wpel_f ) {
+	return WPEL_Admin::url( 'wpel-attendees', WPEL_Attendees::query_args( array_merge( $wpel_f, array( 'sort' => $sort ) ) ) );
+};
+$wpel_by_name  = '' !== $wpel_f['sort'];
+$wpel_name_az  = 'name_asc' === $wpel_f['sort'];
+$wpel_name_dir = $wpel_by_name ? ( $wpel_name_az ? 'ascending' : 'descending' ) : 'none';
+$wpel_arrows   = array(
+	'ascending'  => '▲',
+	'descending' => '▼',
+	'none'       => '↕',
+);
+$wpel_date_dir = $wpel_by_name ? 'none' : 'descending';
 ?>
 <h1><?php esc_html_e( 'Event List - Attendees Report', 'wp-event-list' ); ?></h1>
 <p class="description"><?php esc_html_e( 'People who used "Sign up to Attend". Turn it on for a campaign under Campaigns & Items.', 'wp-event-list' ); ?></p>
 
 <form method="get" class="wpel-filters">
 	<input type="hidden" name="page" value="wpel-attendees">
+	<?php if ( $wpel_by_name ) : ?>
+		<input type="hidden" name="sort" value="<?php echo esc_attr( $wpel_f['sort'] ); ?>">
+	<?php endif; ?>
 	<label class="screen-reader-text" for="wpel-a-event"><?php esc_html_e( 'Campaign', 'wp-event-list' ); ?></label>
 	<select id="wpel-a-event" name="event_id">
 		<option value=""><?php esc_html_e( 'All campaigns', 'wp-event-list' ); ?></option>
@@ -76,7 +92,9 @@ $wpel_filter_fields = function () use ( $wpel_f ) {
 	/* translators: 1: number of sign-ups, 2: number of active sign-ups, 3: total people attending */
 	echo esc_html( sprintf( __( '%1$s sign-up(s), %2$s active; %3$s people attending in all.', 'wp-event-list' ), number_format_i18n( count( $wpel_rows ) ), number_format_i18n( $wpel_active ), number_format_i18n( $wpel_people ) ) );
 	if ( count( $wpel_rows ) >= WPEL_Attendees::REPORT_LIMIT ) {
-		echo ' ' . esc_html__( 'Showing the newest 5,000 only; narrow the filters to see the rest.', 'wp-event-list' );
+		echo ' ' . ( $wpel_by_name
+			? esc_html__( 'Showing the first 5,000 in this name order only; narrow the filters to see the rest.', 'wp-event-list' )
+			: esc_html__( 'Showing the newest 5,000 only; narrow the filters to see the rest.', 'wp-event-list' ) );
 	}
 	?>
 </p>
@@ -84,10 +102,14 @@ $wpel_filter_fields = function () use ( $wpel_f ) {
 <div class="wpel-scroll">
 <table class="widefat striped">
 	<thead><tr>
-		<th><?php esc_html_e( 'Signed up at', 'wp-event-list' ); ?></th>
+		<th aria-sort="<?php echo esc_attr( $wpel_date_dir ); ?>">
+			<a class="wpel-sort" href="<?php echo esc_url( $wpel_sort_url( '' ) ); ?>" title="<?php esc_attr_e( 'Sort by newest sign-up first', 'wp-event-list' ); ?>"><?php esc_html_e( 'Signed up at', 'wp-event-list' ); ?> <span aria-hidden="true"><?php echo esc_html( $wpel_arrows[ $wpel_date_dir ] ); ?></span></a>
+		</th>
 		<th><?php esc_html_e( 'Campaign', 'wp-event-list' ); ?></th>
 		<th><?php esc_html_e( 'People', 'wp-event-list' ); ?></th>
-		<th><?php esc_html_e( 'Name', 'wp-event-list' ); ?></th>
+		<th aria-sort="<?php echo esc_attr( $wpel_name_dir ); ?>">
+			<a class="wpel-sort" href="<?php echo esc_url( $wpel_sort_url( $wpel_name_az ? 'name_desc' : 'name_asc' ) ); ?>" title="<?php echo esc_attr( $wpel_name_az ? __( 'Sort by name, Z to A', 'wp-event-list' ) : __( 'Sort by name, A to Z', 'wp-event-list' ) ); ?>"><?php esc_html_e( 'Name', 'wp-event-list' ); ?> <span aria-hidden="true"><?php echo esc_html( $wpel_arrows[ $wpel_name_dir ] ); ?></span></a>
+		</th>
 		<th><?php esc_html_e( 'Email', 'wp-event-list' ); ?></th>
 		<th><?php esc_html_e( 'Phone', 'wp-event-list' ); ?></th>
 		<th><?php esc_html_e( 'Code', 'wp-event-list' ); ?></th>

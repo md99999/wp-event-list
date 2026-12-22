@@ -218,4 +218,28 @@ $db->t['events'][1]->status = 'archived';
 $r = WPEL_Data::purge_event( 1, true, 'DELETE' );
 wpel_check( is_array( $r ) && 1 === $r['attendees'] && ! isset( $db->t['attendees'][1] ) && ! isset( $db->t['events'][1] ), 'permanent delete removes the attendees too' );
 
+/* ------------------------------------------- Report sort order (1.10.0). */
+$db = wpel_world();
+wpel_as( 5, $admin );
+foreach ( array( 'mia Lopez', 'Adam Roe', 'Zed Poe', 'adam roe' ) as $n ) {
+	wpel_check( is_array( WPEL_Attendees::sign_up( 1, 1, array_merge( $person, array( 'name' => $n ) ) ) ), 'sort fixture saved: ' . $n );
+}
+/** Ids of the report in the order given by a raw request, and the SQL sent for it. */
+$sorted = function ( array $src ) use ( $db ) {
+	$ids = array_map( 'intval', array_column( WPEL_Attendees::report( WPEL_Attendees::filters_from( $src ) ), 'id' ) );
+	return array( $ids, preg_replace( '/^.* ORDER BY /s', '', end( $db->log ) ) );
+};
+$newest = 'a.created_at DESC, a.id DESC LIMIT %d';
+wpel_check( array( array( 2, 4, 1, 3 ), 'a.name ASC, a.id ASC LIMIT %d' ) === $sorted( array( 'sort' => 'name_asc' ) ), 'sort: name A to Z, ignoring case, ties by id' );
+wpel_check( array( array( 3, 1, 4, 2 ), 'a.name DESC, a.id DESC LIMIT %d' ) === $sorted( array( 'sort' => 'name_desc' ) ), 'sort: name Z to A is the exact reverse' );
+wpel_check( $newest === $sorted( array() )[1], 'sort: newest first by default' );
+foreach ( array( 'name', 'email_asc', 'name_asc, SLEEP(5)', "name_asc'--", 'a.name ASC', '1', '0', 0, null, array( 'name_asc' ), array( 'x' => 'name_desc' ) ) as $bad ) {
+	wpel_check( '' === WPEL_Attendees::filters_from( array( 'sort' => $bad ) )['sort'] && $newest === $sorted( array( 'sort' => $bad ) )[1], 'sort: refused, newest first: ' . var_export( $bad, true ) );
+	WPEL_Attendees::report( array( 'sort' => $bad ) ); // Straight to the report, past filters_from().
+	wpel_check( false !== strpos( end( $db->log ), 'ORDER BY ' . $newest ), 'sort: report() checks it again: ' . var_export( $bad, true ) );
+}
+$f = WPEL_Attendees::filters_from( array( 'event_id' => '1', 'status' => 'active', 's' => '0', 'sort' => 'name_desc' ) );
+wpel_check( array( 'event_id' => '1', 'status' => 'active', 's' => '0', 'sort' => 'name_desc' ) === WPEL_Attendees::query_args( $f ), 'query_args: filters and sort survive a round trip, a search for 0 included' );
+wpel_check( array() === WPEL_Attendees::query_args( WPEL_Attendees::filters_from( array( 'sort' => 'evil' ) ) ), 'query_args: unset and refused values are left out' );
+
 wpel_done();

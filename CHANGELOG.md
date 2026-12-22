@@ -4,6 +4,14 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-22
+
+### Added
+
+- **Attendees Report: sort by name.** The *Name* heading sorts A to Z, then Z to A; *Signed up at* goes back to newest first, which stays the default. Filtering, cancelling a sign-up and *Download CSV* all keep the chosen order, so the file matches the screen.
+- The order is picked from a fixed list (`WPEL_Attendees::SORTS`); anything else in the URL or the form falls back to newest first, and no request text reaches the SQL.
+- With more than 5,000 matching sign-ups, a name order shows the first 5,000 in that order, and the note above the table says so.
+
 ## [1.9.0] - 2026-12-22
 
 ### Added
@@ -337,4 +345,5 @@ First release.
 - Direct-access guards and `.htaccess` deny rules.
 - See [SECURITY.md](SECURITY.md).
 
+[1.10.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.10.0
 [1.9.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.9.0
