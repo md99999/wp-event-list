@@ -337,8 +337,4 @@ First release.
 - Direct-access guards and `.htaccess` deny rules.
 - See [SECURITY.md](SECURITY.md).
 
-[1.2.1]: https://github.com/md99999/wp-event-list/releases/tag/v1.2.1
-[1.2.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.2.0
-[1.1.1]: https://github.com/md99999/wp-event-list/releases/tag/v1.1.1
-[1.1.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.1.0
-[1.0.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.0.0
+[1.9.0]: https://github.com/md99999/wp-event-list/releases/tag/v1.9.0
