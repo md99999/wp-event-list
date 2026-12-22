@@ -507,12 +507,12 @@ class WPEL_Test_WPDB {
 			);
 		}
 		// 1.6.0 duplicate checks: active rows for one campaign (attendees) or item (reservations).
-		if ( preg_match( "/^SELECT name, email, phone, user_id FROM wp_wpel_(attendees|reservations) WHERE (event_id|item_id) = %d AND status = 'active' LIMIT %d$/", $sql, $m ) ) {
+		if ( preg_match( "/^SELECT name, email, phone FROM wp_wpel_(attendees|reservations) WHERE (event_id|item_id) = %d AND status = 'active' LIMIT %d$/", $sql, $m ) ) {
 			$this->dup_scans[] = $m[1];
 			$out = array();
 			foreach ( $this->t[ $m[1] ] as $r ) {
 				if ( (int) $r->{$m[2]} === (int) $a[0] && 'active' === $r->status ) {
-					$out[] = (object) array( 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone, 'user_id' => $r->user_id );
+					$out[] = (object) array( 'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone );
 				}
 			}
 			return array_slice( $out, 0, (int) $a[1] );

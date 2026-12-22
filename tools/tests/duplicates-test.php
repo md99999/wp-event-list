@@ -8,7 +8,7 @@
  *    they are already signed up, without being told which detail matched.
  *  - The existing sign-up and every unrelated record are left exactly as they were.
  *  - Matching: email (case, +tag, Gmail dots), phone (formatting, country code,
- *    extension), logged-in account; name only when the setting is on; blanks
+ *    extension); never the logged-in account (1.8.1); name only when the setting is on; blanks
  *    and cancelled rows never match; another campaign or item is not affected.
  *  - The campaign row is locked inside the transaction before the check.
  *  - The refusal is logged with ids only, and counts towards the rate limit.
@@ -26,110 +26,7 @@ if ( 'cli' !== PHP_SAPI ) {
 }
 
 require __DIR__ . '/bootstrap.php';
-
-/* --------------------------------------------- Stand-ins for the handler. */
-class WPEL_Test_Redirect extends Exception {}
-function wp_verify_nonce( $nonce, $action ) {
-	return 'good-nonce:' . $action === $nonce ? 1 : false;
-}
-function wp_generate_password( $len ) {
-	return str_repeat( 'A', $len );
-}
-function wp_safe_redirect( $url ) {
-	throw new WPEL_Test_Redirect( $url );
-}
-function add_query_arg( $k, $v, $url ) {
-	return $url . '?' . $k . '=' . $v;
-}
-function get_queried_object_id() {
-	return 7;
-}
-function get_permalink( $id ) {
-	return 'https://example.test/events/';
-}
-function home_url( $p = '/' ) {
-	return 'https://example.test' . $p;
-}
-function nocache_headers() {}
-require WPEL_DIR . 'public/class-wpel-public.php';
-
-$db = function () {
-	return $GLOBALS['wpdb'];
-};
-
-/** Deep copy of every table, to prove what did not change. */
-function wpel_snapshot() {
-	return unserialize( serialize( $GLOBALS['wpdb']->t ) );
-}
-
-/** Audit entries other than the duplicate log, which is expected to grow. */
-function wpel_rows_equal( $a, $b ) {
-	return serialize( $a ) === serialize( $b );
-}
-
-/**
- * Post a public form the way a browser would.
- *
- * @return array [ 'redirect' => url|null, 'errors' => string[] ]
- */
-function wpel_submit( $kind, $id, array $fields = array() ) {
-	$_SERVER['REQUEST_METHOD'] = 'POST';
-	$_SERVER['REMOTE_ADDR']    = '203.0.113.9';
-	$base                      = array(
-		'wpel_website' => '',
-		'wpel_name'    => 'Pat Doe',
-		'wpel_email'   => 'pat@example.com',
-		'wpel_phone'   => '(555) 123-4567',
-		'wpel_consent' => '1',
-	);
-	if ( 'attend' === $kind ) {
-		$base += array(
-			'wpel_action' => 'attend',
-			'wpel_event'  => (string) $id,
-			'_wpel_nonce' => 'good-nonce:wpel_attend_' . $id,
-			'wpel_ts'     => WPEL_Input::time_token( time() - 10, $id, 'attend' ),
-			'wpel_party'  => '2',
-		);
-	} else {
-		$base += array(
-			'wpel_action' => 'reserve',
-			'wpel_item'   => (string) $id,
-			'_wpel_nonce' => 'good-nonce:wpel_reserve_' . $id,
-			'wpel_ts'     => WPEL_Input::time_token( time() - 10, $id ),
-			'wpel_qty'    => '1',
-		);
-	}
-	$_POST = array_merge( $base, $fields );
-	foreach ( $fields as $k => $v ) {
-		if ( null === $v ) {
-			unset( $_POST[ $k ] );
-		}
-	}
-	$prop = new ReflectionProperty( 'WPEL_Public', 'attend' === $kind ? 'attend_state' : 'state' );
-	$prop->setAccessible( true );
-	$prop->setValue( null, null );
-	$out = array(
-		'redirect' => null,
-		'errors'   => array(),
-	);
-	try {
-		WPEL_Public::handle();
-	} catch ( WPEL_Test_Redirect $e ) {
-		$out['redirect'] = $e->getMessage();
-	}
-	$state = $prop->getValue();
-	if ( $state ) {
-		$out['errors'] = $state[1];
-	}
-	return $out;
-}
-
-/** Fresh site with duplicate blocking at its real default (on). */
-function wpel_fresh( array $settings = array() ) {
-	wpel_reset( array_merge( array( 'rate_limit' => 100, 'block_duplicates' => 1 ), $settings ) );
-	$GLOBALS['wpel_t']['user'] = 0;
-	wpel_audit_clear();
-}
+require __DIR__ . '/form-helpers.php';
 
 $msg_attend = WPEL_Duplicates::attend_error()->get_error_messages()[0];
 $msg_item   = WPEL_Duplicates::reserve_error()->get_error_messages()[0];
@@ -164,13 +61,12 @@ wpel_check( 'zoë' === WPEL_Duplicates::norm_name( 'ZOË' ), 'name: non-ASCII le
 wpel_check( '' === WPEL_Duplicates::norm_name( "\xC3\x28" ), 'name: invalid UTF-8 never matches' );
 
 $row = (object) array( 'name' => 'Pat Doe', 'email' => 'pat@example.com', 'phone' => '(555) 123-4567', 'user_id' => 0 );
-wpel_check( ! WPEL_Duplicates::matches( array( $row ), array( 'name' => 'Pat Doe', 'email' => '', 'phone' => '' ), 0, false ), 'matches: same name alone does not count with the setting off' );
-wpel_check( WPEL_Duplicates::matches( array( $row ), array( 'name' => 'pat  doe', 'email' => '', 'phone' => '' ), 0, true ), 'matches: same name counts with the setting on' );
-wpel_check( ! WPEL_Duplicates::matches( array( (object) array( 'name' => 'X', 'email' => '', 'phone' => '', 'user_id' => 0 ) ), array( 'name' => 'Y', 'email' => '', 'phone' => '' ), 0, true ), 'matches: blank email and phone on both sides never match' );
-wpel_check( WPEL_Duplicates::matches( array( $row ), array( 'name' => 'Someone', 'email' => 'pat@example.com', 'phone' => '' ), 0, false ), 'matches: same email counts' );
-wpel_check( WPEL_Duplicates::matches( array( (object) array( 'name' => 'A', 'email' => '', 'phone' => '', 'user_id' => 12 ) ), array( 'name' => 'B', 'email' => 'b@example.com', 'phone' => '' ), 12, false ), 'matches: same logged-in account counts' );
-wpel_check( ! WPEL_Duplicates::matches( array( (object) array( 'name' => 'A', 'email' => '', 'phone' => '', 'user_id' => 0 ) ), array( 'name' => 'B', 'email' => '', 'phone' => '' ), 0, false ), 'matches: two visitors (user 0) are not the same account' );
-wpel_check( ! WPEL_Duplicates::matches( array( 'junk', null, 5 ), array( 'name' => 'B', 'email' => 'b@example.com', 'phone' => '' ), 0, true ), 'matches: non-row values ignored' );
+wpel_check( ! WPEL_Duplicates::matches( array( $row ), array( 'name' => 'Pat Doe', 'email' => '', 'phone' => '' ), false ), 'matches: same name alone does not count with the setting off' );
+wpel_check( WPEL_Duplicates::matches( array( $row ), array( 'name' => 'pat  doe', 'email' => '', 'phone' => '' ), true ), 'matches: same name counts with the setting on' );
+wpel_check( ! WPEL_Duplicates::matches( array( (object) array( 'name' => 'X', 'email' => '', 'phone' => '', 'user_id' => 0 ) ), array( 'name' => 'Y', 'email' => '', 'phone' => '' ), true ), 'matches: blank email and phone on both sides never match' );
+wpel_check( WPEL_Duplicates::matches( array( $row ), array( 'name' => 'Someone', 'email' => 'pat@example.com', 'phone' => '' ), false ), 'matches: same email counts' );
+wpel_check( ! WPEL_Duplicates::matches( array( (object) array( 'name' => 'A', 'email' => 'a@example.com', 'phone' => '', 'user_id' => 12 ) ), array( 'name' => 'B', 'email' => 'b@example.com', 'phone' => '' ), false ), 'matches: a shared login is not a match; email and phone decide (1.8.1)' );
+wpel_check( ! WPEL_Duplicates::matches( array( 'junk', null, 5 ), array( 'name' => 'B', 'email' => 'b@example.com', 'phone' => '' ), true ), 'matches: non-row values ignored' );
 
 /* ===================================== Sign up to Attend, through the form. */
 wpel_fresh();
@@ -243,16 +139,18 @@ wpel_submit( 'attend', $ev );
 $o = wpel_submit( 'attend', $ev, array( 'wpel_name' => '  pat   DOE ', 'wpel_email' => 'x@example.com', 'wpel_phone' => '555-000-1111' ) );
 wpel_check( array( $msg_attend ) === $o['errors'] && 1 === count( $db()->t['attendees'] ), 'attend: with name matching on, the same name with new contact details is refused' );
 
-// Logged-in account.
+// Logged-in account (1.8.1): one login may sign up several people; email and phone decide.
 wpel_fresh();
 $ev = $db()->add_event( array( 'rsvp_enabled' => 1, 'rsvp_max' => 4 ) );
 $GLOBALS['wpel_t']['user'] = 12;
 wpel_submit( 'attend', $ev );
 $o = wpel_submit( 'attend', $ev, array( 'wpel_name' => 'Someone', 'wpel_email' => 'x@example.com', 'wpel_phone' => '555-000-1111' ) );
-wpel_check( array( $msg_attend ) === $o['errors'] && 1 === count( $db()->t['attendees'] ), 'attend: the same logged-in account is refused whatever details it types' );
+wpel_check( null !== $o['redirect'] && 2 === count( $db()->t['attendees'] ), 'attend: the same logged-in account with new details signs up a second person' );
+$o = wpel_submit( 'attend', $ev );
+wpel_check( array( $msg_attend ) === $o['errors'] && 2 === count( $db()->t['attendees'] ), 'attend: the same logged-in account repeating someone\'s details is refused' );
 $GLOBALS['wpel_t']['user'] = 13;
-$o = wpel_submit( 'attend', $ev, array( 'wpel_name' => 'Someone', 'wpel_email' => 'x@example.com', 'wpel_phone' => '555-000-1111' ) );
-wpel_check( null !== $o['redirect'] && 2 === count( $db()->t['attendees'] ), 'attend: another account with other details signs up' );
+$o = wpel_submit( 'attend', $ev, array( 'wpel_name' => 'Someone Else', 'wpel_email' => 'y@example.com', 'wpel_phone' => '555-000-2222' ) );
+wpel_check( null !== $o['redirect'] && 3 === count( $db()->t['attendees'] ), 'attend: another account with other details signs up' );
 $GLOBALS['wpel_t']['user'] = 0;
 
 // Blocking switched off: behaves as before 1.6.0.

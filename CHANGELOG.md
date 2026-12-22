@@ -4,6 +4,19 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-22
+
+### Fixed
+
+- **"Already signed up" with new details while logged in.** The duplicate check treated the logged-in WordPress account as the person, so anyone signed in (an administrator testing the form, an organiser or a parent signing up several people from one login) was refused after their first sign-up, whatever name, email and phone they typed. The account is no longer a match: the **email address or phone number** decides who is the same person, as before for visitors (either one alone is enough; blanks never match; name only with the optional setting). The row still records which account submitted it.
+- Given up: one login can now sign up several people as long as each has their own email and phone, so the account no longer stops someone who also changes both details. Visitors who are not logged in could always do that; requiring an email and a phone (both on by default) and the per-visitor rate limit still apply.
+- The duplicate scan no longer reads the `user_id` column at all.
+
+### Added
+
+- New `tools/tests/same-person-test.php` (65 checks), the two scenarios side by side through the real Sign up to Attend form: **two different people** (both confirmed, each row holds only their own details and code, headcount adds up; also same name with different contacts, blank optional email or phone on both, two accounts, one login signing up two people, the same person at two different events) and **the same person again** (identical details, new party size, same email with a different phone, same phone with a different email, email case and `+tag`, phone written another way, a different name, refused with "already signed up", no row added or changed, headcount unchanged, message names no detail; allowed again after a cancellation; items: once per item, different items fine). It ends with the rule as a table: email same or phone same means the same person.
+- The form helpers shared by the form tests moved to `tools/tests/form-helpers.php`.
+
 ## [1.8.0] - 2026-12-22
 
 ### Security
