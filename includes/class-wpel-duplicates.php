@@ -10,10 +10,14 @@
  *     dots in the local part are ignored, so aliases do not slip through)
  *   - the same phone number (digits only, extension ignored, last 10 digits,
  *     so "+1 (555) 123-4567" and "555.123.4567" match)
- *   - the same logged-in account
  *   - the same name (case and spacing ignored), only when the "Match on name"
  *     setting is on. Off by default: matching on name alone would let anyone
  *     find out whether a named person signed up, by trying to sign up as them.
+ *
+ * The logged-in account is deliberately not a match (1.8.1). One login may
+ * sign up several people (an organiser, a parent, an administrator testing
+ * the form), each with their own email and phone; matching the account
+ * refused all but the first with "already signed up".
  *
  * Blank details never match. Cancelled rows never block.
  *
@@ -104,23 +108,18 @@ class WPEL_Duplicates {
 	/**
 	 * Does any row belong to the same person?
 	 *
-	 * @param array $rows   Rows with name, email, phone, user_id.
+	 * @param array $rows   Rows with name, email, phone.
 	 * @param array $person name, email, phone of the new sign-up.
-	 * @param int   $user   Logged-in user id, or 0.
 	 * @param bool  $names  Whether a matching name alone counts.
 	 * @return bool
 	 */
-	public static function matches( array $rows, array $person, $user, $names ) {
+	public static function matches( array $rows, array $person, $names ) {
 		$email = self::norm_email( isset( $person['email'] ) ? $person['email'] : '' );
 		$phone = self::norm_phone( isset( $person['phone'] ) ? $person['phone'] : '' );
 		$name  = $names ? self::norm_name( isset( $person['name'] ) ? $person['name'] : '' ) : '';
-		$user  = (int) $user;
 		foreach ( $rows as $row ) {
 			if ( ! is_object( $row ) ) {
 				continue;
-			}
-			if ( $user > 0 && isset( $row->user_id ) && (int) $row->user_id === $user ) {
-				return true;
 			}
 			if ( '' !== $email && isset( $row->email ) && self::norm_email( (string) $row->email ) === $email ) {
 				return true;
@@ -156,8 +155,8 @@ class WPEL_Duplicates {
 		}
 		global $wpdb;
 		$a    = WPEL_DB::table( 'attendees' );
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT name, email, phone, user_id FROM $a WHERE event_id = %d AND status = 'active' LIMIT %d", (int) $event_id, self::SCAN_LIMIT ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return self::matches( is_array( $rows ) ? $rows : array(), $person, self::current_user(), self::match_name() );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT name, email, phone FROM $a WHERE event_id = %d AND status = 'active' LIMIT %d", (int) $event_id, self::SCAN_LIMIT ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return self::matches( is_array( $rows ) ? $rows : array(), $person, self::match_name() );
 	}
 
 	/** Has this person an active reservation for the item? */
@@ -167,12 +166,8 @@ class WPEL_Duplicates {
 		}
 		global $wpdb;
 		$r    = WPEL_DB::table( 'reservations' );
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT name, email, phone, user_id FROM $r WHERE item_id = %d AND status = 'active' LIMIT %d", (int) $item_id, self::SCAN_LIMIT ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return self::matches( is_array( $rows ) ? $rows : array(), $person, self::current_user(), self::match_name() );
-	}
-
-	private static function current_user() {
-		return is_user_logged_in() ? (int) get_current_user_id() : 0;
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT name, email, phone FROM $r WHERE item_id = %d AND status = 'active' LIMIT %d", (int) $item_id, self::SCAN_LIMIT ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return self::matches( is_array( $rows ) ? $rows : array(), $person, self::match_name() );
 	}
 
 	/* ------------------------------------------------------------------

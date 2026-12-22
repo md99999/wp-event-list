@@ -4,7 +4,7 @@ Tags: sign-up, volunteer, events, angel tree, potluck
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -88,6 +88,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 
 == Changelog ==
 
+= 1.8.1 =
+* Fix: signing up a second person while logged in to WordPress (for example an administrator testing the form, or a parent signing up family members) was refused with "already signed up", even with a new name, email and phone. Email address and phone number now decide who is the same person; the logged-in account no longer does.
+
 = 1.8.0 =
 * Security: a specially crafted visitor name could place a formula in the CSV exports. Fixed; please update before opening an export in a spreadsheet.
 * The event log now records every change and which fields changed, plus refused and failed attempts, upgrades, permission changes and privacy exports. It never holds visitors' names, emails, phones or IP addresses.
@@ -157,6 +160,9 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * First release. See CHANGELOG.md for details.
 
 == Upgrade Notice ==
+
+= 1.8.1 =
+Fixes "already signed up" being shown to logged-in users who sign up a second person with new details. No database or permission changes.
 
 = 1.8.0 =
 Security update: fixes a formula injection in the CSV exports. No database or permission changes.
