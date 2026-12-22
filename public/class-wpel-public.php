@@ -55,10 +55,7 @@ class WPEL_Public {
 
 	/** Can the current visitor reserve (the "require login" setting)? */
 	public static function may_reserve() {
-		if ( ! WPEL_Settings::get( 'require_login' ) ) {
-			return true;
-		}
-		return is_user_logged_in() && current_user_can( 'read' );
+		return WPEL_Access::may_sign_up();
 	}
 
 	/** This page's address, built by WordPress; never taken from the request. */
@@ -163,6 +160,7 @@ class WPEL_Public {
 		 */
 		$captcha = apply_filters( 'wpel_reserve_verify', true, $item_id );
 		if ( true !== $captcha ) {
+			WPEL_Audit::log_capped( 'captcha_refused', 'item', $item_id, 'Refused a reserve submission: CAPTCHA check failed' );
 			$fail( is_wp_error( $captcha ) ? $captcha->get_error_messages() : array( __( 'Your reservation could not be submitted.', 'wp-event-list' ) ) );
 			return;
 		}
@@ -238,6 +236,7 @@ class WPEL_Public {
 
 		// Counted only for well-formed submissions, so typos do not lock people out.
 		if ( WPEL_Util::rate_limited( 'reserve', (int) WPEL_Settings::get( 'rate_limit' ), HOUR_IN_SECONDS ) ) {
+			WPEL_Audit::log_capped( 'rate_limited', 'item', $item_id, 'Refused a reserve submission: hourly limit reached' );
 			$fail( array( __( 'Too many reservations from this connection. Please try again later or contact the organisers.', 'wp-event-list' ) ) );
 			return;
 		}
@@ -254,6 +253,7 @@ class WPEL_Public {
 		);
 		if ( is_wp_error( $result ) ) {
 			self::log_duplicate( $result, 'reserve', $item_id );
+			WPEL_Audit::log_failure( $result, 'reserve', 'item', $item_id );
 			$values['qty'] = '';
 			$fail( $result->get_error_messages() );
 			return;
@@ -308,6 +308,7 @@ class WPEL_Public {
 		 */
 		$captcha = apply_filters( 'wpel_attend_verify', true, $event_id );
 		if ( true !== $captcha ) {
+			WPEL_Audit::log_capped( 'captcha_refused', 'event', $event_id, 'Refused a attend submission: CAPTCHA check failed' );
 			$fail( is_wp_error( $captcha ) ? $captcha->get_error_messages() : array( __( 'Your sign-up could not be submitted.', 'wp-event-list' ) ) );
 			return;
 		}
@@ -358,6 +359,7 @@ class WPEL_Public {
 		}
 
 		if ( WPEL_Util::rate_limited( 'attend', (int) WPEL_Settings::get( 'rate_limit' ), HOUR_IN_SECONDS ) ) {
+			WPEL_Audit::log_capped( 'rate_limited', 'event', $event_id, 'Refused a attend submission: hourly limit reached' );
 			$fail( array( __( 'Too many sign-ups from this connection. Please try again later or contact the organisers.', 'wp-event-list' ) ) );
 			return;
 		}
@@ -373,6 +375,7 @@ class WPEL_Public {
 		);
 		if ( is_wp_error( $result ) ) {
 			self::log_duplicate( $result, 'attend', $event_id );
+			WPEL_Audit::log_failure( $result, 'attend', 'event', $event_id );
 			$fail( $result->get_error_messages() );
 			return;
 		}

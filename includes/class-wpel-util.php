@@ -183,6 +183,21 @@ class WPEL_Util {
 	}
 
 	/**
+	 * Write one CSV row, every cell formula-neutralised.
+	 *
+	 * The empty escape argument matters. With PHP's default (a backslash), a
+	 * quote after a backslash is not doubled, so a visitor's name such as
+	 * Pat\",=1+1 would close its cell early in a spreadsheet and put a live
+	 * formula in the next one.
+	 *
+	 * @param resource $out   Open stream.
+	 * @param array    $cells Values.
+	 */
+	public static function csv_row( $out, array $cells ) {
+		fputcsv( $out, array_map( array( __CLASS__, 'csv_safe' ), array_map( 'strval', $cells ) ), ',', '"', '' );
+	}
+
+	/**
 	 * Fixed-window rate limit. Counts hits per client in a transient keyed by a
 	 * keyed hash of the bucket and REMOTE_ADDR (or user id), so raw IP addresses
 	 * are never stored. Forwarded headers are ignored: the client controls them.

@@ -11,6 +11,9 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+if ( true !== WPEL_Access::check( WPEL_DB::CAP_REPORTS ) ) {
+	return; // Checked here too, whatever included this file.
+}
 
 /** Blank rows at the end of each list, for people who turn up without signing up. */
 $wpel_blank_rows = 5;

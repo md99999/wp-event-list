@@ -93,6 +93,11 @@ class WPEL_Pages {
 				return true; // Nothing to offer, or an administrator already chose one.
 			}
 		} else {
+			// Picking a layout is an administrator's choice; the automatic one above runs on activation and upgrade.
+			$allowed = WPEL_Access::check( 'manage_options' );
+			if ( true !== $allowed ) {
+				return $allowed;
+			}
 			$file = is_string( $choice ) ? $choice : '';
 			if ( 'default' !== $file && ! array_key_exists( $file, self::templates() ) ) {
 				return new WP_Error( 'wpel_template', __( 'That page layout is not offered by the active theme.', 'wp-event-list' ) );
@@ -101,7 +106,9 @@ class WPEL_Pages {
 		if ( self::current_template( $id ) === $file ) {
 			return true;
 		}
-		update_post_meta( $id, '_wp_page_template', $file );
+		if ( false === update_post_meta( $id, '_wp_page_template', $file ) ) {
+			return new WP_Error( 'wpel_db', __( 'The page layout could not be saved.', 'wp-event-list' ) );
+		}
 		WPEL_Audit::log( 'page_template', 'page', (int) $id, $file );
 		return true;
 	}
@@ -113,14 +120,20 @@ class WPEL_Pages {
 	}
 
 	/**
-	 * Create the page if it is missing. Never changes an existing page.
+	 * Create the page if it is missing. Never changes an existing page. No
+	 * capability check: activation and upgrades run it too, with no user when
+	 * started by WP-CLI or a visitor's request. It takes no input. The Settings
+	 * button reaches it through a handler that needs manage_options.
 	 *
 	 * @return int|WP_Error Page id (positive when found or created).
 	 */
 	public static function setup() {
 		$id = self::page_id();
 		if ( $id ) {
-			update_option( self::OPTION, $id, false );
+			if ( absint( get_option( self::OPTION, 0 ) ) !== $id ) {
+				update_option( self::OPTION, $id, false );
+				WPEL_Audit::log( 'page_link', 'page', $id, 'Existing page used as the Event List page' );
+			}
 			self::apply_template( $id );
 			return $id;
 		}
@@ -137,6 +150,7 @@ class WPEL_Pages {
 			true
 		);
 		if ( is_wp_error( $new ) ) {
+			WPEL_Audit::log( 'page_create_failed', 'page', 0, self::TITLE );
 			return $new;
 		}
 		update_option( self::OPTION, (int) $new, false );

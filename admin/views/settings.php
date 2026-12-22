@@ -8,6 +8,9 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+if ( true !== WPEL_Access::check( 'manage_options' ) ) {
+	return; // Checked here too, whatever included this file.
+}
 
 $wpel_s = WPEL_Settings::all();
 ?>
@@ -201,6 +204,12 @@ $wpel_cur_tpl   = $wpel_pid ? WPEL_Pages::current_template( $wpel_pid ) : ( '' !
 
 <h2><?php esc_html_e( 'Who can do what', 'wp-event-list' ); ?></h2>
 <p class="description"><?php esc_html_e( 'Administrators, Editors, Authors, Contributors and Event List Managers can maintain campaigns and their items (capability wpel_manage). Only Administrators and Event List Managers can open the Reservations and Attendees reports and the check-in sheet, which show names, emails and phone numbers (wpel_reports). The public Event List page never shows who signed up: only each item and the quantity left. Event List Manager is this plugin\'s own role for people who run lists but must not post or edit anything else on the website: it has no access to Posts, Pages, Media or Comments, not even drafts. Give it under Users. Administrators and Editors also hold wpel_manage_all: they always see every campaign and can change the owner of a campaign. With "Own campaigns only" on, everyone else sees only the campaigns they own. These settings are for Administrators only. Subscribers can only reserve. Change who holds a capability with any role editor plugin.', 'wp-event-list' ); ?></p>
+
+<h2><?php esc_html_e( 'Recommended: two-factor login', 'wp-event-list' ); ?></h2>
+<p class="description"><?php esc_html_e( 'Turn on two-factor login (a code or passkey as well as the password) for every Administrator and Event List Manager account. These accounts can see names, emails and phone numbers, and this plugin\'s permission checks cannot stop someone who signs in with a stolen password. WordPress has no two-factor login of its own: use a well-maintained security plugin or your host\'s login protection. This is advice only; Event List does not check or change it.', 'wp-event-list' ); ?></p>
+
+<h2><?php esc_html_e( 'Recommended: reCAPTCHA on the public forms', 'wp-event-list' ); ?></h2>
+<p class="description"><?php esc_html_e( 'We recommend using a reCAPTCHA plugin on the Sign Up and Sign up to Attend forms. It adds to the bot checks they already have: a hidden trap field, a timing check and a limit on sign-ups per visitor. Installing the plugin is not enough by itself, because most reCAPTCHA plugins cover only the forms they know, such as login and comments. It also has to be connected to these forms, which takes a few lines of code: ask your developer to follow "Bot protection and CAPTCHA" in the README.md file that comes with Event List. This is advice only; Event List does not check or change it.', 'wp-event-list' ); ?></p>
 
 <h2><?php esc_html_e( 'Recent activity', 'wp-event-list' ); ?></h2>
 <table class="widefat striped">

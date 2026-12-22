@@ -50,6 +50,7 @@ class WPEL_Role {
 		if ( ! get_role( self::ROLE ) ) {
 			// Stored untranslated, as WordPress stores its own role names.
 			add_role( self::ROLE, 'Event List Manager', self::caps() );
+			WPEL_Audit::log( 'role_create', 'role', 0, self::ROLE . ': ' . implode( ', ', array_keys( self::caps() ) ) );
 		}
 		update_option( self::OPTION, 1, false );
 	}
@@ -59,6 +60,9 @@ class WPEL_Role {
 	 * when it was their only role; users with other roles just lose this one.
 	 */
 	public static function remove() {
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			return; // Only WordPress's own uninstall, after its delete_plugins check, defines this.
+		}
 		if ( get_role( self::ROLE ) ) {
 			foreach ( get_users( array( 'role' => self::ROLE, 'fields' => 'all' ) ) as $user ) {
 				if ( ! ( $user instanceof WP_User ) ) {

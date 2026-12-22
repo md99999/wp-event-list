@@ -74,6 +74,9 @@ class WPEL_Attendees {
 		$party    = (int) $party;
 		$event    = $event_id > 0 ? WPEL_Data::event( $event_id ) : null;
 		// Defence in depth: the caller validated, but this is the write path.
+		if ( ! WPEL_Access::may_sign_up() ) {
+			return new WP_Error( 'wpel_login', __( 'Please log in to sign up.', 'wp-event-list' ) );
+		}
 		if ( ! $event || $party < 1 || $party > self::party_max( $event ) ) {
 			return new WP_Error( 'wpel_party', __( 'That number of people is not valid.', 'wp-event-list' ) );
 		}
@@ -97,6 +100,7 @@ class WPEL_Attendees {
 		$rows = self::insert_row( $event_id, $party, $person, $code );
 		if ( 1 === $rows ) {
 			$id = (int) $wpdb->insert_id; // Read straight after the insert.
+			WPEL_Audit::log( 'attend', 'attendee', $id, 'event ' . $event_id . ' x' . $party ); // Same transaction as the sign-up.
 			$wpdb->query( 'COMMIT' );
 		} else {
 			$wpdb->query( 'ROLLBACK' );
@@ -109,7 +113,6 @@ class WPEL_Attendees {
 			$reason = self::closed_reason( WPEL_Data::event( $event_id ) );
 			return new WP_Error( 'wpel_closed', '' !== $reason ? $reason : __( 'The event changed while you were filling in the form. Please check the number of people and try again.', 'wp-event-list' ) );
 		}
-		WPEL_Audit::log( 'attend', 'attendee', $id, 'event ' . $event_id . ' x' . $party );
 		return array(
 			'id'           => $id,
 			'confirmation' => $code,
@@ -170,12 +173,16 @@ class WPEL_Attendees {
 		return false === $rows ? false : (int) $rows;
 	}
 
+	/**
+	 * One sign-up for its confirmation page, which visitors reach with a random
+	 * token. The name, email, phone and account are never read here.
+	 */
 	public static function get( $id ) {
 		global $wpdb;
 		$a = WPEL_DB::table( 'attendees' );
 		$e = WPEL_DB::table( 'events' );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return $wpdb->get_row( $wpdb->prepare( "SELECT a.*, e.title AS event_title, e.event_start, e.location FROM $a a LEFT JOIN $e e ON e.id = a.event_id WHERE a.id = %d", (int) $id ) );
+		return $wpdb->get_row( $wpdb->prepare( "SELECT a.id, a.event_id, a.party_size, a.confirmation, e.title AS event_title, e.event_start, e.location FROM $a a LEFT JOIN $e e ON e.id = a.event_id WHERE a.id = %d", (int) $id ) );
 	}
 
 	/**
@@ -185,6 +192,10 @@ class WPEL_Attendees {
 	 * @return true|WP_Error
 	 */
 	public static function cancel( $id ) {
+		$allowed = WPEL_Access::check( WPEL_DB::CAP_REPORTS );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$a   = WPEL_DB::table( 'attendees' );
 		$id  = WPEL_Util::id( $id );
@@ -220,6 +231,9 @@ class WPEL_Attendees {
 	 * @param array $f event_id (campaign, int), status ('' | active | cancelled), search (string).
 	 */
 	public static function report( array $f ) {
+		if ( true !== WPEL_Access::check( WPEL_DB::CAP_REPORTS ) ) {
+			return array(); // Names, emails and phones: never without the reports capability.
+		}
 		global $wpdb;
 		$a     = WPEL_DB::table( 'attendees' );
 		$e     = WPEL_DB::table( 'events' );
@@ -258,20 +272,24 @@ class WPEL_Attendees {
 
 	/** Stream the report as CSV. Every cell is formula-neutralised. Exits. */
 	public static function export_csv( array $f ) {
+		if ( true !== WPEL_Access::check( WPEL_DB::CAP_REPORTS ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'wp-event-list' ), 403 );
+		}
 		$rows = self::report( $f );
+		// Logged first: PHP may stop as soon as the browser drops the download, after personal data was sent.
+		WPEL_Audit::log( 'export', 'attendee', 0, WPEL_Reservations::export_details( $f, count( $rows ) ) );
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'X-Content-Type-Options: nosniff' );
 		header( 'Content-Disposition: attachment; filename="event-list-attendees-' . gmdate( 'Y-m-d' ) . '.csv"' );
 		$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- UTF-8 BOM so Excel reads accents.
-		fputcsv( $out, array( 'Signed up at', 'Campaign', 'Event date', 'Place', 'People', 'Name', 'Email', 'Phone', 'Confirmation', 'Status', 'Attended' ) );
+		WPEL_Util::csv_row( $out, array( 'Signed up at', 'Campaign', 'Event date', 'Place', 'People', 'Name', 'Email', 'Phone', 'Confirmation', 'Status', 'Attended' ) );
 		foreach ( $rows as $row ) {
 			$cells = array( $row->created_at, $row->event_title, $row->event_start, $row->location, (int) $row->party_size, $row->name, $row->email, $row->phone, $row->confirmation, $row->status, '' ); // Attended: left blank to tick on the day.
-			fputcsv( $out, array_map( array( 'WPEL_Util', 'csv_safe' ), array_map( 'strval', $cells ) ) );
+			WPEL_Util::csv_row( $out, $cells );
 		}
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		WPEL_Audit::log( 'export', 'attendee', 0, count( $rows ) . ' rows' );
 		exit;
 	}
 }

@@ -128,7 +128,7 @@ function wpel_submit( $kind, $id, array $fields = array() ) {
 function wpel_fresh( array $settings = array() ) {
 	wpel_reset( array_merge( array( 'rate_limit' => 100, 'block_duplicates' => 1 ), $settings ) );
 	$GLOBALS['wpel_t']['user'] = 0;
-	WPEL_Audit::$entries       = array();
+	wpel_audit_clear();
 }
 
 $msg_attend = WPEL_Duplicates::attend_error()->get_error_messages()[0];
@@ -214,10 +214,10 @@ foreach ( array( 'Pat', 'pat@', '555', 'email', 'phone', 'name' ) as $leak ) {
 }
 
 // Logged with ids only.
-$dups = array_values( array_filter( WPEL_Audit::$entries, function ( $e ) { return 'duplicate_blocked' === $e[0]; } ) );
+$dups = array_values( array_filter( wpel_audit_entries(), function ( $e ) { return 'duplicate_blocked' === $e[0]; } ) );
 wpel_check( count( $repeats ) === count( $dups ), 'attend: each refused repeat is logged once' );
 wpel_check( array( 'duplicate_blocked', 'event', $ev, 'Blocked a duplicate attend submission.' ) === $dups[0], 'attend: log entry holds the campaign id and fixed text only' );
-$blob = serialize( WPEL_Audit::$entries );
+$blob = serialize( wpel_audit_entries() );
 foreach ( array( 'Pat', 'pat@example.com', 'PAT@EXAMPLE.COM', '555', '203.0.113.9' ) as $secret ) {
 	wpel_check( false === strpos( $blob, $secret ), "attend: audit log never holds \"$secret\"" );
 }

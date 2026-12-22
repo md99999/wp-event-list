@@ -56,7 +56,7 @@ Set the policy page under *Settings > Privacy*. The plugin adds suggested wordin
 4. **Event List > Campaigns & Items**: *Add Campaign*, fill in its date, time and place, save it, then add its items.
 5. Visit the **Event List** page that activation created (link under *Settings > Event List page*) and add it to a menu. To show one campaign elsewhere, put `[event_list campaign="ID"]` on any page or post.
 
-Activation creates these tables (with your site's table prefix, normally `wp_`): `wp_wpel_events` (one row per campaign), `wp_wpel_items`, `wp_wpel_reservations`, `wp_wpel_audit`. A site that ran the pre-release schema, which had a separate `wp_wpel_campaigns` table, is upgraded automatically: each old event becomes a campaign named "Campaign - Event", keeps its items and reservations, and takes the old campaign's image; then the old table is dropped. All schema SQL is in `includes/class-wpel-db.php`; the plugin ships no `.sql` files.
+Activation creates these tables (with your site's table prefix, normally `wp_`): `wp_wpel_events` (one row per campaign), `wp_wpel_items`, `wp_wpel_reservations`, `wp_wpel_attendees`, `wp_wpel_audit`. A site that ran the pre-release schema, which had a separate `wp_wpel_campaigns` table, is upgraded automatically: each old event becomes a campaign named "Campaign - Event", keeps its items and reservations, and takes the old campaign's image; then the old table is dropped. All schema SQL is in `includes/class-wpel-db.php`; the plugin ships no `.sql` files.
 
 ### Building the install zip
 
@@ -114,7 +114,7 @@ The reserve form has its own lightweight checks, so it works with or without a C
 - a **rate limit** per visitor per hour (Settings; default 10), counted per logged-in user or per IP address, stored only as a keyed hash;
 - the WordPress nonce, bound to the item.
 
-Site-wide reCAPTCHA plugins usually protect only the forms they know (login, comments, contact form plugins), so they will not cover this form automatically. Two hooks let one do so:
+Site-wide reCAPTCHA plugins usually protect only the forms they know (login, comments, contact form plugins), so they will not cover this form automatically. We recommend using one, connected as shown here. Two hooks let one do so:
 
 ```php
 // Print the widget inside the reserve form, above the consent box.
@@ -127,6 +127,8 @@ add_filter( 'wpel_reserve_verify', function ( $ok, $item_id ) {
 	return my_recaptcha_passed() ? $ok : new WP_Error( 'captcha', __( 'Please complete the CAPTCHA.' ) );
 }, 10, 2 );
 ```
+
+The Sign up to Attend form has the same checks and its own pair of hooks: the `wpel_attend_form_fields` action (receives the campaign) and the `wpel_attend_verify` filter (receives `true` and the campaign id). Connect both forms. `my_recaptcha_passed()` stands for your own function: it must send the submitted token to Google from the server with your secret key, and refuse the sign-up if that request fails. Keep the secret key out of the page and out of the code repository.
 
 ## Security
 
@@ -148,10 +150,10 @@ Email **sysop@maddogproductions.online**, or use *Security > Report a vulnerabil
 - **Dates and times**: the event and sign-up times must come exactly as a date picker sends them (`YYYY-MM-DDTHH:MM`); impossible dates such as 30 February, extra text, time zones and line breaks are refused. *Sign-ups open* must be before *Sign-ups close* and before the event; *Sign-ups close* must be at or before the event date and time. Times are compared in the site time zone (`current_time()`).
 - **Browse Media Library** buttons and scripts load only for `upload_files` users and only for a fixed list of fields; the script fills only https addresses and builds no HTML. The server validates the address exactly as if it had been typed.
 - **Check-in sheet** needs `wpel_reports`, follows *own campaigns only*, takes a strictly validated campaign id (anything else reads as missing), shows active sign-ups only and leaves email addresses off the page.
-- **CSV export** (reservations and attendees) is a POST behind a nonce and `wpel_reports`, and neutralises spreadsheet formula injection (a cell starting with `=`, `+`, `-`, `@`, tab or line break, even after spaces, gets a leading `'`).
+- **CSV export** (reservations and attendees) is a POST behind a nonce and `wpel_reports`, and neutralises spreadsheet formula injection (a cell starting with `=`, `+`, `-`, `@`, tab or line break, even after spaces, gets a leading `'`) and writes standard CSV, so a value cannot close its own cell.
 - **Direct access**: every PHP file exits unless WordPress loaded it, every folder has a `index.php`, PHP folders have a deny-all `.htaccess`, `assets/` serves only CSS and JavaScript, and the top-level `.htaccess` refuses hidden paths and non-asset files on Apache.
 - **Installation health check** (*Settings*): folder name, other copies, `.git`, development files (`.github` workflows, Composer, PHPCS, `tools/`, `vendor/`), unexpected files, missing guards, PHP / WordPress / database versions, HTTPS, on-screen PHP errors, tables, InnoDB, schema version; **Run web checks** asks the site whether it serves `README.md`, `.git/HEAD` and any development file that is present (fixed non-PHP paths only).
-- **Audit log** of admin changes, reservations, cancellations and exports (no IP addresses stored). A failed audit write goes to the PHP error log with the action name only.
+- **Event log** of every data and settings change (with the changed fields), sign-up, cancellation, export, upgrade and permission change, and of refused or failed attempts. Append only; no visitor names, emails, phones or IP addresses. A failed audit write goes to the PHP error log with the action name only.
 - **Uninstall** removes the capabilities. It drops the tables only if *Delete data* was turned on, which needs a warning box and the typed word `DELETE`, checked on the server.
 
 ### nginx
@@ -183,6 +185,8 @@ php tools/tests/bot-test.php        # honeypot and signed time stamp on both pub
 php tools/tests/role-test.php       # Event List Manager role: exact capabilities, install once, uninstall, login redirect
 php tools/tests/duplicates-test.php # duplicate sign-ups, form round trip, failures and retries, limits at the boundaries
 php tools/tests/health-test.php     # Installation health: development files found, web probes, verdicts
+php tools/tests/permissions-test.php # every admin action: GET, nonce and capability gates; screens; data-layer re-checks; no other endpoints
+php tools/tests/audit-test.php      # which tables each action writes, its log entries, failures, CSV; add new actions here
 php tools/tests/structure-test.php  # guards, .htaccess, manifest, escaping, SQL, superglobals, no upload handling
 ```
 
@@ -213,7 +217,7 @@ Plugin Check codes the workflow ignores, each reviewed:
 
 Plugin Check also fails the build when `readme.txt` *Tested up to* falls behind the current WordPress release. Raise it after testing on the new release.
 - `WordPress.DB.DirectDatabaseQuery.DirectQuery` and `.NoCaching`: the plugin keeps its data in its own tables, and quantities are changed inside transactions, so they must never be read from an object cache.
-- `PluginCheck.Security.DirectDB.UnescapedDBParameter`: every one of the 35 hits is a table name from the `WPEL_DB::table()` whitelist (or a column from a fixed list); every value goes through `$wpdb->prepare()`. `structure-test.php` enforces that rule line by line, more strictly than this check.
+- `PluginCheck.Security.DirectDB.UnescapedDBParameter`: every hit is a table name from the `WPEL_DB::table()` whitelist (or a column from a fixed list); every value goes through `$wpdb->prepare()`. `structure-test.php` enforces that rule line by line, more strictly than this check.
 
 ## Directory layout
 

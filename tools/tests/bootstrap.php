@@ -254,6 +254,7 @@ class WPEL_Test_WPDB {
 	public $fail_lock   = false;   // Next FOR UPDATE fails like a lost connection or lock wait timeout (1.6.0).
 	public $fail_attend_insert = false; // Next attendee INSERT ... SELECT fails (1.6.0).
 	public $dup_scans   = array(); // Tables scanned for duplicates (1.6.0).
+	public $fail_write  = array(); // Tables whose update() and delete() fail (1.8.0).
 	public function in_transaction() {
 		return null !== $this->snapshot;
 	}
@@ -397,14 +398,6 @@ class WPEL_Test_WPDB {
 			$i->sort_order  = $sort;
 			return 1;
 		}
-		// Campaign save: blank optional date-times written as NULL.
-		if ( preg_match( '/^UPDATE wp_wpel_events SET (signup_open|signup_close) = NULL WHERE id = %d$/', $sql, $mm ) ) {
-			if ( ! isset( $this->t['events'][ $a[0] ] ) ) {
-				return 0;
-			}
-			$this->t['events'][ $a[0] ]->{$mm[1]} = null;
-			return 1;
-		}
 		throw new LogicException( 'Unknown statement: ' . $sql );
 	}
 	public function get_row( $q ) {
@@ -422,9 +415,10 @@ class WPEL_Test_WPDB {
 		if ( 'SELECT id, event_id, party_size, status FROM wp_wpel_attendees WHERE id = %d' === $sql ) {
 			return isset( $this->t['attendees'][ $a[0] ] ) ? clone $this->t['attendees'][ $a[0] ] : null;
 		}
-		if ( 0 === strpos( $sql, 'SELECT a.*, e.title AS event_title, e.event_start, e.location FROM wp_wpel_attendees a LEFT JOIN wp_wpel_events e ON e.id = a.event_id WHERE a.id = %d' ) ) {
+		if ( 0 === strpos( $sql, 'SELECT a.id, a.event_id, a.party_size, a.confirmation, e.title AS event_title, e.event_start, e.location FROM wp_wpel_attendees a LEFT JOIN wp_wpel_events e ON e.id = a.event_id WHERE a.id = %d' ) ) {
 			$r = isset( $this->t['attendees'][ $a[0] ] ) ? clone $this->t['attendees'][ $a[0] ] : null;
 			if ( $r ) {
+				unset( $r->name, $r->email, $r->phone, $r->user_id ); // Not in the column list.
 				$e              = $this->t['events'][ $r->event_id ];
 				$r->event_title = $e->title;
 				$r->event_start = $e->event_start;
@@ -432,9 +426,10 @@ class WPEL_Test_WPDB {
 			}
 			return $r;
 		}
-		if ( 0 === strpos( $sql, 'SELECT r.*, i.name AS item_name, e.title AS event_title, e.event_start, e.location FROM wp_wpel_reservations r' ) ) {
+		if ( 0 === strpos( $sql, 'SELECT r.id, r.item_id, r.event_id, r.qty, r.confirmation, i.name AS item_name, e.title AS event_title, e.event_start, e.location FROM wp_wpel_reservations r' ) ) {
 			$r = isset( $this->t['reservations'][ $a[0] ] ) ? clone $this->t['reservations'][ $a[0] ] : null;
 			if ( $r ) {
+				unset( $r->name, $r->email, $r->phone, $r->user_id ); // Not in the column list.
 				$e              = $this->t['events'][ $r->event_id ];
 				$r->item_name   = $this->t['items'][ $r->item_id ]->name;
 				$r->event_title = $e->title;
@@ -458,7 +453,7 @@ class WPEL_Test_WPDB {
 				}
 			}
 		}
-		$id                       = count( $this->t[ $name ] ) + 1;
+		$id                       = $this->t[ $name ] ? max( array_keys( $this->t[ $name ] ) ) + 1 : 1;
 		$row                      = (object) array_merge( array( 'id' => $id ), $data );
 		$this->t[ $name ][ $id ]  = $row;
 		$this->insert_id          = $id;
@@ -469,6 +464,9 @@ class WPEL_Test_WPDB {
 		$name = $this->name( $table );
 		if ( ! isset( $where['id'] ) || array_diff( array_keys( $where ), array( 'id', 'event_id' ) ) ) {
 			throw new LogicException( 'Unknown update: ' . $table );
+		}
+		if ( in_array( $name, $this->fail_write, true ) ) {
+			return false;
 		}
 		$id = (int) $where['id'];
 		if ( ! isset( $this->t[ $name ][ $id ] ) ) {
@@ -519,16 +517,32 @@ class WPEL_Test_WPDB {
 			}
 			return array_slice( $out, 0, (int) $a[1] );
 		}
+		// The two reports, unfiltered (access and filter rules are covered elsewhere).
+		if ( preg_match( '/^SELECT (r|a)\.\*, .* FROM wp_wpel_(reservations|attendees) \1 .* WHERE 1=1 ORDER BY/', $sql, $m ) ) {
+			$out = array();
+			foreach ( $this->t[ $m[2] ] as $r ) {
+				$r              = clone $r;
+				$e              = $this->t['events'][ $r->event_id ];
+				$r->event_title = $e->title;
+				$r->event_start = $e->event_start;
+				$r->location    = $e->location;
+				if ( 'r' === $m[1] ) {
+					$r->item_name = $this->t['items'][ $r->item_id ]->name;
+				}
+				$out[] = $r;
+			}
+			return $out;
+		}
 		throw new LogicException( 'Unknown get_results: ' . $sql );
 	}
 	public function get_var( $q ) {
 		list( $sql, $a ) = $q;
 		$this->log[]     = $sql;
 		$sql             = preg_replace( '/\s+/', ' ', $sql );
-		if ( preg_match( '/^SELECT COUNT\(\*\) FROM wp_wpel_(reservations|attendees) WHERE event_id = %d$/', $sql, $m ) ) {
+		if ( preg_match( '/^SELECT COUNT\(\*\) FROM wp_wpel_(reservations|attendees) WHERE (event_id|item_id) = %d$/', $sql, $m ) ) {
 			$n = 0;
 			foreach ( $this->t[ $m[1] ] as $r ) {
-				$n += (int) $r->event_id === (int) $a[0] ? 1 : 0;
+				$n += (int) $r->{$m[2]} === (int) $a[0] ? 1 : 0;
 			}
 			return (string) $n;
 		}
@@ -553,8 +567,25 @@ class WPEL_Test_WPDB {
 		}
 		throw new LogicException( 'Unknown get_var: ' . $sql );
 	}
+	/** Privacy tools: ids of the rows holding one email address. */
+	public function get_col( $q ) {
+		list( $sql, $a ) = $q;
+		if ( ! preg_match( '/^SELECT id FROM wp_wpel_(reservations|attendees) WHERE email = %s LIMIT %d$/', $sql, $m ) ) {
+			throw new LogicException( 'Unknown get_col: ' . $sql );
+		}
+		$ids = array();
+		foreach ( $this->t[ $m[1] ] as $id => $r ) {
+			if ( $r->email === $a[0] ) {
+				$ids[] = (string) $id;
+			}
+		}
+		return array_slice( $ids, 0, (int) $a[1] );
+	}
 	public function delete( $table, array $where, $formats = null ) {
 		$name = $this->name( $table );
+		if ( in_array( $name, $this->fail_write, true ) ) {
+			return false;
+		}
 		$n    = 0;
 		foreach ( $this->t[ $name ] as $id => $row ) {
 			$hit = true;
@@ -627,16 +658,34 @@ function wpel_reset( array $settings = array() ) {
 	$GLOBALS['wpel_t']['options']       = array( 'wpel_settings' => array_merge( array( 'max_per_reservation' => 10, 'block_duplicates' => 0 ), $settings ) );
 }
 
-foreach ( array( 'util', 'qty', 'input', 'settings', 'access', 'db', 'data', 'duplicates', 'reservations', 'attendees' ) as $wpel_f ) {
+foreach ( array( 'util', 'qty', 'input', 'settings', 'audit', 'access', 'db', 'data', 'duplicates', 'reservations', 'attendees' ) as $wpel_f ) {
 	require WPEL_DIR . 'includes/class-wpel-' . $wpel_f . '.php';
 }
 
-/** Audit writes are not under test here. */
-class WPEL_Audit {
-	public static $entries = array();
-	public static function log( $action, $type = '', $id = 0, $details = '' ) {
-		self::$entries[] = array( $action, $type, $id, $details );
+/**
+ * Act as a signed-in user holding exactly these capabilities (an empty list
+ * is an anonymous visitor). The data layer re-checks capabilities, so admin
+ * actions in the tests run as a staff user, as they do on a real site.
+ */
+function wpel_as_caps( array $caps, $user = 1 ) {
+	$GLOBALS['wpel_t']['user'] = $caps ? (int) $user : 0;
+	$GLOBALS['wpel_t']['caps'] = $caps;
+}
+
+/** Event log entries written so far by the real WPEL_Audit: list of [ action, type, id, details ]. */
+function wpel_audit_entries() {
+	$out = array();
+	foreach ( $GLOBALS['wpdb']->t['audit'] as $r ) {
+		$out[] = array( $r->action, $r->object_type, $r->object_id, $r->details );
 	}
+	return $out;
+}
+function wpel_audit_clear() {
+	$GLOBALS['wpdb']->t['audit'] = array();
+}
+/** The tables' content without the event log, to compare before and after. */
+function wpel_data_tables() {
+	return array_diff_key( $GLOBALS['wpdb']->t, array( 'audit' => 1 ) );
 }
 
 /* ------------------------------------------------------------ Tiny runner. */

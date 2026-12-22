@@ -12,6 +12,9 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+if ( true !== WPEL_Access::check( WPEL_DB::CAP ) ) {
+	return; // Checked here too, whatever included this file.
+}
 
 $wpel_guide = WPEL_Guide::html();
 ?>
