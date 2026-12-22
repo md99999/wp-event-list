@@ -76,7 +76,7 @@ No. Name and contact details are enough. To require login, tick "Require login" 
 
 = Can I use reCAPTCHA? =
 
-Yes. The form already has its own bot checks. A CAPTCHA plugin can also hook in with the `wpel_reserve_form_fields` action and the `wpel_reserve_verify` filter; README.md has an example.
+Yes. The form already has its own bot checks. A CAPTCHA plugin can also hook in with the `wpel_reserve_form_fields` action and the `wpel_reserve_verify` filter (`wpel_attend_form_fields` and `wpel_attend_verify` for Sign up to Attend); README.md has an example. We recommend it, but installing a reCAPTCHA plugin without connecting it does not protect these forms.
 
 = What happens when a campaign is fully reserved? =
 
@@ -93,7 +93,8 @@ Only if you turned on "Delete data on uninstall" in Settings. That requires a wa
 * The event log now records every change and which fields changed, plus refused and failed attempts, upgrades, permission changes and privacy exports. It never holds visitors' names, emails, phones or IP addresses.
 * Deleting a campaign or item can no longer collide with a sign-up at the same moment.
 * Privacy erase also removes the link to the person's WordPress account.
-* A second permission check protects every change where the data is saved.
+* Every restricted function, screen and form handler now checks permissions itself.
+* Settings recommends two-factor login for Administrators and Event List Managers, and a reCAPTCHA plugin on the public forms.
 
 = 1.7.0 =
 * Installation health now warns when development files (the GitHub Actions workflows in .github, Composer, PHPCS, tests) are in the plugin folder, and its web check tells you if any of them can be downloaded from your site.

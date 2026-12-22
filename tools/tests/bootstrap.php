@@ -415,9 +415,10 @@ class WPEL_Test_WPDB {
 		if ( 'SELECT id, event_id, party_size, status FROM wp_wpel_attendees WHERE id = %d' === $sql ) {
 			return isset( $this->t['attendees'][ $a[0] ] ) ? clone $this->t['attendees'][ $a[0] ] : null;
 		}
-		if ( 0 === strpos( $sql, 'SELECT a.*, e.title AS event_title, e.event_start, e.location FROM wp_wpel_attendees a LEFT JOIN wp_wpel_events e ON e.id = a.event_id WHERE a.id = %d' ) ) {
+		if ( 0 === strpos( $sql, 'SELECT a.id, a.event_id, a.party_size, a.confirmation, e.title AS event_title, e.event_start, e.location FROM wp_wpel_attendees a LEFT JOIN wp_wpel_events e ON e.id = a.event_id WHERE a.id = %d' ) ) {
 			$r = isset( $this->t['attendees'][ $a[0] ] ) ? clone $this->t['attendees'][ $a[0] ] : null;
 			if ( $r ) {
+				unset( $r->name, $r->email, $r->phone, $r->user_id ); // Not in the column list.
 				$e              = $this->t['events'][ $r->event_id ];
 				$r->event_title = $e->title;
 				$r->event_start = $e->event_start;
@@ -425,9 +426,10 @@ class WPEL_Test_WPDB {
 			}
 			return $r;
 		}
-		if ( 0 === strpos( $sql, 'SELECT r.*, i.name AS item_name, e.title AS event_title, e.event_start, e.location FROM wp_wpel_reservations r' ) ) {
+		if ( 0 === strpos( $sql, 'SELECT r.id, r.item_id, r.event_id, r.qty, r.confirmation, i.name AS item_name, e.title AS event_title, e.event_start, e.location FROM wp_wpel_reservations r' ) ) {
 			$r = isset( $this->t['reservations'][ $a[0] ] ) ? clone $this->t['reservations'][ $a[0] ] : null;
 			if ( $r ) {
+				unset( $r->name, $r->email, $r->phone, $r->user_id ); // Not in the column list.
 				$e              = $this->t['events'][ $r->event_id ];
 				$r->item_name   = $this->t['items'][ $r->item_id ]->name;
 				$r->event_title = $e->title;

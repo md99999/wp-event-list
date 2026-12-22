@@ -60,6 +60,9 @@ class WPEL_Role {
 	 * when it was their only role; users with other roles just lose this one.
 	 */
 	public static function remove() {
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			return; // Only WordPress's own uninstall, after its delete_plugins check, defines this.
+		}
 		if ( get_role( self::ROLE ) ) {
 			foreach ( get_users( array( 'role' => self::ROLE, 'fields' => 'all' ) ) as $user ) {
 				if ( ! ( $user instanceof WP_User ) ) {

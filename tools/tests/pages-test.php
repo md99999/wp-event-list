@@ -36,6 +36,8 @@ function update_post_meta( $id, $key, $value ) {
 	return true;
 }
 
+wpel_as_caps( array( 'manage_options' ) ); // Choosing a layout is for administrators.
+
 $themes = array(
 	'Colibri'      => array( array( 'page-templates/full-width-page.php' => 'Full Width Page', 'page-templates/homepage.php' => 'Front Page' ), 'page-templates/full-width-page.php' ),
 	'No sidebar'   => array( array( 'tpl-wide.php' => 'Wide', 'tpl-nosb.php' => 'No Sidebar' ), 'tpl-nosb.php' ),

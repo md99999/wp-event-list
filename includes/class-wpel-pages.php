@@ -93,6 +93,11 @@ class WPEL_Pages {
 				return true; // Nothing to offer, or an administrator already chose one.
 			}
 		} else {
+			// Picking a layout is an administrator's choice; the automatic one above runs on activation and upgrade.
+			$allowed = WPEL_Access::check( 'manage_options' );
+			if ( true !== $allowed ) {
+				return $allowed;
+			}
 			$file = is_string( $choice ) ? $choice : '';
 			if ( 'default' !== $file && ! array_key_exists( $file, self::templates() ) ) {
 				return new WP_Error( 'wpel_template', __( 'That page layout is not offered by the active theme.', 'wp-event-list' ) );
@@ -115,7 +120,10 @@ class WPEL_Pages {
 	}
 
 	/**
-	 * Create the page if it is missing. Never changes an existing page.
+	 * Create the page if it is missing. Never changes an existing page. No
+	 * capability check: activation and upgrades run it too, with no user when
+	 * started by WP-CLI or a visitor's request. It takes no input. The Settings
+	 * button reaches it through a handler that needs manage_options.
 	 *
 	 * @return int|WP_Error Page id (positive when found or created).
 	 */

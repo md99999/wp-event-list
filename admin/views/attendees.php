@@ -10,6 +10,9 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+if ( true !== WPEL_Access::check( WPEL_DB::CAP_REPORTS ) ) {
+	return; // Checked here too, whatever included this file.
+}
 
 $wpel_f      = WPEL_Attendees::filters_from(
 	array(

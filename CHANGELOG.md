@@ -12,7 +12,15 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 - **Exports are logged before the file is sent.** The entry was written last, so a download dropped part way could leave with names and emails and no log entry.
 - **Deleting a campaign or item cannot race a sign-up.** The check that nobody has signed up and the delete now run in one transaction with the campaign row locked, the same lock every sign-up takes. Before, a sign-up landing between the two could be left without its campaign or item.
 - **Privacy erase also removes the link to the person's WordPress account** (`user_id`), and reports a database error instead of saying everything was erased.
-- Saving settings checks `manage_options` again in the data layer.
+- **Every restricted function checks the capability itself**, reads as well as writes, so none relies on its caller:
+  - All 16 admin handlers are private and start with their own check, and every admin screen file checks before it prints anything.
+  - Saving settings, reading the event log, the health and web checks and choosing the page layout need `manage_options`; the campaign list and opening a campaign need `wpel_manage` or `wpel_reports`; the owner list needs `wpel_manage_all`; the User Guide needs `wpel_manage`.
+  - The privacy export and erase tools check WordPress's own `export_others_personal_data` and `erase_others_personal_data` again, and return an error rather than an empty result.
+  - *Require login* is checked again where a sign-up is saved.
+  - The functions that drop tables, capabilities and the role do nothing outside a WordPress uninstall.
+  - The rows read for the public confirmation page no longer include the name, email, phone or account.
+- Settings recommends two-factor login for Administrators and Event List Managers (advice only; nothing is checked or changed).
+- Settings also recommends a reCAPTCHA plugin on the two public forms, and says that it must be connected to them (advice only).
 
 - **Permission audit.** Every restricted action was checked for a WordPress capability check in the code that handles the request. The admin-post dispatcher already checked method, nonce and capability for all 16 actions, and the screens already checked each page's capability; no action was found protected only by a hidden button or only by a nonce. Hardening from the audit:
   - **Defence in depth in the data layer.** Campaign and item writes (save, delete, archive, restore, duplicate, reorder) now also need `wpel_manage`, reservation and attendee cancels need `wpel_reports`, the reports return nothing without `wpel_reports`, and both CSV exports stop with 403 without it. Previously only permanent delete re-checked here.
@@ -31,9 +39,9 @@ All notable changes to WP Event List are recorded here. The project uses [semant
 
 ### Added
 
-- New `tools/tests/audit-test.php` (853 checks): runs every admin action, public form and privacy tool and compares every table before and after, so each one is confirmed to write only the tables listed for it and to log what it did; refused and failed attempts change nothing; no personal data reaches the log; both CSV exports are read back as a spreadsheet would; and a scan of the source lists every database write by function and table. A new action, or a write to another table, fails until it is reviewed there.
+- New `tools/tests/audit-test.php` (859 checks): runs every admin action, public form and privacy tool and compares every table before and after, so each one is confirmed to write only the tables listed for it and to log what it did; refused and failed attempts change nothing; no personal data reaches the log; both CSV exports are read back as a spreadsheet would; and a scan of the source lists every database write by function and table. A new action, or a write to another table, fails until it is reviewed there.
 - The other tests now use the real event log class instead of a stand-in.
-- New `tools/tests/permissions-test.php` (263 checks): for every admin action, GET, missing, wrong, array and other-record nonces are refused, and a valid nonce without the capability is refused for a user holding every other capability, a Subscriber and a visitor; every screen refuses a user without its capability; the data layer refuses each write and personal-data read without its capability and changes nothing; no AJAX, nopriv, REST or XML-RPC endpoint exists. The test fails if an action is added without a reviewed capability.
+- New `tools/tests/permissions-test.php` (382 checks): for every admin action, GET, missing, wrong, array and other-record nonces are refused, and a valid nonce without the capability is refused for a user holding every other capability, a Subscriber and a visitor; every screen refuses a user without its capability; the data layer refuses each write and personal-data read without its capability and changes nothing; no AJAX, nopriv, REST or XML-RPC endpoint exists. Every function that touches the database, options, users or the network must check a capability itself or be listed with the reason it is open. The test fails if an action is added without a reviewed capability.
 
 ### Fixed
 

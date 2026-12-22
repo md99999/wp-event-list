@@ -42,9 +42,25 @@ class WPEL_Access {
 		return $user > 0 ? $user : self::NOBODY;
 	}
 
+	/** Does the current user hold either capability that opens an Event List admin screen? */
+	public static function is_staff() {
+		return current_user_can( WPEL_DB::CAP ) || current_user_can( WPEL_DB::CAP_REPORTS );
+	}
+
+	/**
+	 * May the current visitor sign up (the "require login" setting)? Checked by
+	 * the forms and again where the sign-up is saved.
+	 */
+	public static function may_sign_up() {
+		if ( ! WPEL_Settings::get( 'require_login' ) ) {
+			return true;
+		}
+		return is_user_logged_in() && current_user_can( 'read' );
+	}
+
 	/** May the current user see and change this campaign (a row, or null)? */
 	public static function can_event( $event ) {
-		if ( ! is_object( $event ) || ! isset( $event->id ) ) {
+		if ( ! self::is_staff() || ! is_object( $event ) || ! isset( $event->id ) ) {
 			return false;
 		}
 		$scope = self::scope();
@@ -74,6 +90,8 @@ class WPEL_Access {
 		if ( is_string( $cap ) && '' !== $cap && current_user_can( $cap ) ) {
 			return true;
 		}
+		// Reached only when a caller forgot its own check, so worth a log entry.
+		WPEL_Audit::log_capped( 'access_denied', 'capability', 0, 'Refused inside the plugin: needs ' . ( is_string( $cap ) && '' !== $cap ? $cap : '(none given)' ) );
 		return new WP_Error( 'wpel_cap', __( 'You do not have permission to do that.', 'wp-event-list' ) );
 	}
 
@@ -98,6 +116,9 @@ class WPEL_Access {
 	/** Users who may own campaigns, for the owner drop-down (id => display name). */
 	public static function owners() {
 		$out = array();
+		if ( ! self::can_reassign() ) {
+			return $out; // The list of user names is only for those who may pick an owner.
+		}
 		foreach ( get_users( array( 'capability' => WPEL_DB::CAP, 'orderby' => 'display_name', 'number' => 500, 'fields' => array( 'ID', 'display_name' ) ) ) as $u ) {
 			$out[ (int) $u->ID ] = (string) $u->display_name;
 		}

@@ -55,6 +55,9 @@ class WPEL_Data {
 	 * totals. Limited to the current user's own when WPEL_Access says so.
 	 */
 	public static function events( $archived = null ) {
+		if ( ! WPEL_Access::is_staff() ) {
+			return array(); // Includes closed and archived campaigns, which visitors never see.
+		}
 		global $wpdb;
 		$e     = WPEL_DB::table( 'events' );
 		$i     = WPEL_DB::table( 'items' );
@@ -73,7 +76,9 @@ class WPEL_Data {
 		if ( WPEL_Access::can_event( $ev ) ) {
 			return $ev;
 		}
-		WPEL_Access::log_denied( $ev );
+		if ( WPEL_Access::is_staff() ) {
+			WPEL_Access::log_denied( $ev );
+		}
 		return null;
 	}
 

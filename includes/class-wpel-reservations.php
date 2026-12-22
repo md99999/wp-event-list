@@ -46,6 +46,9 @@ class WPEL_Reservations {
 		$qty     = (int) $qty;
 		$party   = (int) $party;
 		// Defence in depth: the caller validated, but this is the write path.
+		if ( ! WPEL_Access::may_sign_up() ) {
+			return new WP_Error( 'wpel_login', __( 'Please log in to reserve items.', 'wp-event-list' ) );
+		}
 		if ( $item_id < 1 || $qty < 1 || $qty > WPEL_Qty::HARD_MAX ) {
 			return new WP_Error( 'wpel_qty', __( 'That quantity is not valid.', 'wp-event-list' ) );
 		}
@@ -187,13 +190,17 @@ class WPEL_Reservations {
 		);
 	}
 
+	/**
+	 * One sign-up for its confirmation page, which visitors reach with a random
+	 * token. The name, email, phone and account are never read here.
+	 */
 	public static function get( $id ) {
 		global $wpdb;
 		$r = WPEL_DB::table( 'reservations' );
 		$i = WPEL_DB::table( 'items' );
 		$e = WPEL_DB::table( 'events' );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return $wpdb->get_row( $wpdb->prepare( "SELECT r.*, i.name AS item_name, e.title AS event_title, e.event_start, e.location FROM $r r LEFT JOIN $i i ON i.id = r.item_id LEFT JOIN $e e ON e.id = r.event_id WHERE r.id = %d", (int) $id ) );
+		return $wpdb->get_row( $wpdb->prepare( "SELECT r.id, r.item_id, r.event_id, r.qty, r.confirmation, i.name AS item_name, e.title AS event_title, e.event_start, e.location FROM $r r LEFT JOIN $i i ON i.id = r.item_id LEFT JOIN $e e ON e.id = r.event_id WHERE r.id = %d", (int) $id ) );
 	}
 
 	/**

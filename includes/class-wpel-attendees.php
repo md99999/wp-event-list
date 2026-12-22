@@ -74,6 +74,9 @@ class WPEL_Attendees {
 		$party    = (int) $party;
 		$event    = $event_id > 0 ? WPEL_Data::event( $event_id ) : null;
 		// Defence in depth: the caller validated, but this is the write path.
+		if ( ! WPEL_Access::may_sign_up() ) {
+			return new WP_Error( 'wpel_login', __( 'Please log in to sign up.', 'wp-event-list' ) );
+		}
 		if ( ! $event || $party < 1 || $party > self::party_max( $event ) ) {
 			return new WP_Error( 'wpel_party', __( 'That number of people is not valid.', 'wp-event-list' ) );
 		}
@@ -170,12 +173,16 @@ class WPEL_Attendees {
 		return false === $rows ? false : (int) $rows;
 	}
 
+	/**
+	 * One sign-up for its confirmation page, which visitors reach with a random
+	 * token. The name, email, phone and account are never read here.
+	 */
 	public static function get( $id ) {
 		global $wpdb;
 		$a = WPEL_DB::table( 'attendees' );
 		$e = WPEL_DB::table( 'events' );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return $wpdb->get_row( $wpdb->prepare( "SELECT a.*, e.title AS event_title, e.event_start, e.location FROM $a a LEFT JOIN $e e ON e.id = a.event_id WHERE a.id = %d", (int) $id ) );
+		return $wpdb->get_row( $wpdb->prepare( "SELECT a.id, a.event_id, a.party_size, a.confirmation, e.title AS event_title, e.event_start, e.location FROM $a a LEFT JOIN $e e ON e.id = a.event_id WHERE a.id = %d", (int) $id ) );
 	}
 
 	/**

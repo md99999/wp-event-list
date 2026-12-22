@@ -114,7 +114,7 @@ The reserve form has its own lightweight checks, so it works with or without a C
 - a **rate limit** per visitor per hour (Settings; default 10), counted per logged-in user or per IP address, stored only as a keyed hash;
 - the WordPress nonce, bound to the item.
 
-Site-wide reCAPTCHA plugins usually protect only the forms they know (login, comments, contact form plugins), so they will not cover this form automatically. Two hooks let one do so:
+Site-wide reCAPTCHA plugins usually protect only the forms they know (login, comments, contact form plugins), so they will not cover this form automatically. We recommend using one, connected as shown here. Two hooks let one do so:
 
 ```php
 // Print the widget inside the reserve form, above the consent box.
@@ -127,6 +127,8 @@ add_filter( 'wpel_reserve_verify', function ( $ok, $item_id ) {
 	return my_recaptcha_passed() ? $ok : new WP_Error( 'captcha', __( 'Please complete the CAPTCHA.' ) );
 }, 10, 2 );
 ```
+
+The Sign up to Attend form has the same checks and its own pair of hooks: the `wpel_attend_form_fields` action (receives the campaign) and the `wpel_attend_verify` filter (receives `true` and the campaign id). Connect both forms. `my_recaptcha_passed()` stands for your own function: it must send the submitted token to Google from the server with your secret key, and refuse the sign-up if that request fails. Keep the secret key out of the page and out of the code repository.
 
 ## Security
 

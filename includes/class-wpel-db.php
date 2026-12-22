@@ -183,6 +183,9 @@ class WPEL_DB {
 
 	/** Remove the capabilities from every role (uninstall). */
 	public static function remove_caps() {
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			return; // Only WordPress's own uninstall, after its delete_plugins check, defines this.
+		}
 		foreach ( wp_roles()->role_objects as $role ) {
 			foreach ( array( self::CAP, self::CAP_REPORTS, WPEL_Access::CAP_ALL ) as $cap ) {
 				if ( $role->has_cap( $cap ) ) {
@@ -364,6 +367,9 @@ class WPEL_DB {
 
 	/** Drop every plugin table (uninstall with "delete data" ticked). */
 	public static function drop_all() {
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			return; // Only WordPress's own uninstall, after its delete_plugins check, defines this.
+		}
 		global $wpdb;
 		foreach ( array_reverse( self::TABLES ) as $t ) {
 			$table = self::table( $t ); // Fixed whitelist.

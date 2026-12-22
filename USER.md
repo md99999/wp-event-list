@@ -326,6 +326,8 @@ The bottom of the page also shows:
 
 - **Installation health**: checks for common setup problems. Press **Run web checks** after any change to the server or hosting.
 - **Who can do what**: a summary of the roles (see the next section).
+- **Recommended: two-factor login**: a reminder to turn on two-factor login for every Administrator and Event List Manager account. It is advice only; the plugin does not check or change it.
+- **Recommended: reCAPTCHA on the public forms**: a reminder to use a reCAPTCHA plugin on the Sign Up and Sign up to Attend forms. The plugin must also be connected to these forms by a developer; installing it is not enough. It is advice only.
 - **Recent activity**: the latest 50 entries of the event log: changes (and which fields changed), sign-ups, cancellations, exports, and refused or failed attempts, with who did them and when. Visitors are shown as *visitor*. No IP addresses are stored.
 
 ## 16. Who can do what

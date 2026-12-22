@@ -122,6 +122,9 @@ class WPEL_Health {
 	 * @return array section title => list of rows.
 	 */
 	public static function local_checks() {
+		if ( true !== WPEL_Access::check( 'manage_options' ) ) {
+			return array(); // File paths and server versions: administrators only.
+		}
 		return array(
 			__( 'How the plugin is installed', 'wp-event-list' ) => array(
 				self::check_folder(),
@@ -421,6 +424,9 @@ class WPEL_Health {
 	 * @return array list of rows.
 	 */
 	public static function web_checks() {
+		if ( true !== WPEL_Access::check( 'manage_options' ) ) {
+			return array(); // Makes requests from the server: administrators only.
+		}
 		$rows = array( self::check_direct_access() );
 		if ( self::has_git() ) {
 			$rows[] = self::check_git_served();
@@ -640,12 +646,6 @@ class WPEL_Health {
 	 * @return array unexpected, missing, missing_index, missing_htaccess, unguarded, failed.
 	 */
 	public static function scan( $fresh = false ) {
-		if ( ! $fresh ) {
-			$cached = get_transient( self::SCAN_CACHE );
-			if ( is_array( $cached ) && isset( $cached['version'] ) && WPEL_VERSION === $cached['version'] ) {
-				return $cached;
-			}
-		}
 		$out  = array(
 			'version'          => WPEL_VERSION,
 			'unexpected'       => array(),
@@ -655,6 +655,16 @@ class WPEL_Health {
 			'unguarded'        => array(),
 			'failed'           => false,
 		);
+		if ( true !== WPEL_Access::check( 'manage_options' ) ) {
+			$out['failed'] = true;
+			return $out; // Not cached.
+		}
+		if ( ! $fresh ) {
+			$cached = get_transient( self::SCAN_CACHE );
+			if ( is_array( $cached ) && isset( $cached['version'] ) && WPEL_VERSION === $cached['version'] ) {
+				return $cached;
+			}
+		}
 		$root = realpath( untrailingslashit( WPEL_DIR ) );
 		if ( false === $root || ! is_dir( $root ) ) {
 			$out['failed'] = true;

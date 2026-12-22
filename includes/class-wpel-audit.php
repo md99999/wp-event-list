@@ -102,7 +102,11 @@ class WPEL_Audit {
 		return $out ? implode( '; ', $out ) : 'no field changed';
 	}
 
+	/** Latest entries, newest first. Administrators only. */
 	public static function recent( $limit = 100 ) {
+		if ( true !== WPEL_Access::check( 'manage_options' ) ) {
+			return array();
+		}
 		global $wpdb;
 		$t = WPEL_DB::table( 'audit' );
 		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $t ORDER BY id DESC LIMIT %d", max( 1, min( 500, (int) $limit ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared

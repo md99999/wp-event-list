@@ -233,6 +233,16 @@ class WPEL_Admin {
 		call_user_func( array( __CLASS__, 'handle_' . $method ), $id );
 	}
 
+	/**
+	 * Stop unless the current user holds the capability ACTIONS lists for this
+	 * action. Every handler starts with this, so none relies on dispatch().
+	 */
+	private static function authorize( $action ) {
+		if ( ! isset( self::ACTIONS[ $action ] ) || true !== WPEL_Access::check( self::ACTIONS[ $action ][2] ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'wp-event-list' ), 403 );
+		}
+	}
+
 	/** The wpel[] array from POST, or an empty array. */
 	private static function posted() {
 		$raw = WPEL_Util::post( 'wpel', array() );
@@ -240,10 +250,11 @@ class WPEL_Admin {
 	}
 
 	/* ---------------------------------------------------------------------
-	 * Handlers (called only through dispatch()).
+	 * Handlers (private: only dispatch() can call them; each checks its capability again).
 	 * ------------------------------------------------------------------ */
 
-	public static function handle_save_event( $id ) {
+	private static function handle_save_event( $id ) {
+		self::authorize( 'wpel_save_event' );
 		$raw    = self::posted();
 		$result = WPEL_Data::save_event( $id, $raw );
 		if ( is_wp_error( $result ) ) {
@@ -255,7 +266,8 @@ class WPEL_Admin {
 		self::go( 'wpel-events', array( 'edit' => $result ) );
 	}
 
-	public static function handle_delete_event( $id ) {
+	private static function handle_delete_event( $id ) {
+		self::authorize( 'wpel_delete_event' );
 		$result = WPEL_Data::delete_event( $id );
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
@@ -265,7 +277,8 @@ class WPEL_Admin {
 		self::go( 'wpel-events' );
 	}
 
-	public static function handle_save_item( $id ) {
+	private static function handle_save_item( $id ) {
+		self::authorize( 'wpel_save_item' );
 		$raw      = self::posted();
 		$event_id = WPEL_Util::id( isset( $raw['event_id'] ) ? $raw['event_id'] : '' );
 		$result   = WPEL_Data::save_item( $id, $raw );
@@ -280,7 +293,8 @@ class WPEL_Admin {
 		self::go( 'wpel-events', array( 'edit' => $event_id, 'jump' => 'item' ), 'wpel-item-form' );
 	}
 
-	public static function handle_delete_item( $id ) {
+	private static function handle_delete_item( $id ) {
+		self::authorize( 'wpel_delete_item' );
 		$item = WPEL_Data::item( $id );
 		// Only redirect back to a campaign this user may see: another owner's campaign id is never revealed.
 		$back   = ( $item && WPEL_Data::own_event( (int) $item->event_id ) ) ? array( 'edit' => (int) $item->event_id ) : array();
@@ -294,7 +308,8 @@ class WPEL_Admin {
 	}
 
 	/** Save the item order of campaign $id (the nonce is bound to it) in one request. */
-	public static function handle_reorder_items( $id ) {
+	private static function handle_reorder_items( $id ) {
+		self::authorize( 'wpel_reorder_items' );
 		$order  = WPEL_Util::post( 'wpel_order', array() );
 		$result = WPEL_Data::reorder_items( $id, is_array( $order ) ? $order : array() );
 		if ( is_wp_error( $result ) ) {
@@ -305,7 +320,8 @@ class WPEL_Admin {
 		self::go( 'wpel-events', array( 'edit' => $id ), 'wpel-items' );
 	}
 
-	public static function handle_duplicate_event( $id ) {
+	private static function handle_duplicate_event( $id ) {
+		self::authorize( 'wpel_duplicate_event' );
 		$result = WPEL_Data::duplicate_event( $id );
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
@@ -315,7 +331,8 @@ class WPEL_Admin {
 		self::go( 'wpel-events', array( 'edit' => $result ) );
 	}
 
-	public static function handle_archive_event( $id ) {
+	private static function handle_archive_event( $id ) {
+		self::authorize( 'wpel_archive_event' );
 		$result = WPEL_Data::set_archived( $id, true );
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
@@ -325,7 +342,8 @@ class WPEL_Admin {
 		self::go( 'wpel-events', array( 'view' => 'archived' ) );
 	}
 
-	public static function handle_restore_event( $id ) {
+	private static function handle_restore_event( $id ) {
+		self::authorize( 'wpel_restore_event' );
 		$result = WPEL_Data::set_archived( $id, false );
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
@@ -335,7 +353,8 @@ class WPEL_Admin {
 		self::go( 'wpel-events', array( 'edit' => $id ) );
 	}
 
-	public static function handle_purge_event( $id ) {
+	private static function handle_purge_event( $id ) {
+		self::authorize( 'wpel_purge_event' );
 		$raw    = self::posted();
 		$result = WPEL_Data::purge_event( $id, ! empty( $raw['purge_ack'] ), isset( $raw['purge_phrase'] ) ? $raw['purge_phrase'] : '' );
 		if ( is_wp_error( $result ) ) {
@@ -354,7 +373,8 @@ class WPEL_Admin {
 		self::go( 'wpel-events', array( 'view' => 'archived' ) );
 	}
 
-	public static function handle_cancel( $id ) {
+	private static function handle_cancel( $id ) {
+		self::authorize( 'wpel_cancel' );
 		$result = WPEL_Reservations::cancel( $id );
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
@@ -372,11 +392,13 @@ class WPEL_Admin {
 		self::go( 'wpel-reservations', $args );
 	}
 
-	public static function handle_export() {
+	private static function handle_export() {
+		self::authorize( 'wpel_export' );
 		WPEL_Reservations::export_csv( WPEL_Reservations::filters_from( self::posted() ) );
 	}
 
-	public static function handle_cancel_attendee( $id ) {
+	private static function handle_cancel_attendee( $id ) {
+		self::authorize( 'wpel_cancel_attendee' );
 		$result = WPEL_Attendees::cancel( $id );
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
@@ -394,11 +416,13 @@ class WPEL_Admin {
 		self::go( 'wpel-attendees', $args );
 	}
 
-	public static function handle_export_attendees() {
+	private static function handle_export_attendees() {
+		self::authorize( 'wpel_export_attendees' );
 		WPEL_Attendees::export_csv( WPEL_Attendees::filters_from( self::posted() ) );
 	}
 
-	public static function handle_save_settings() {
+	private static function handle_save_settings() {
+		self::authorize( 'wpel_save_settings' );
 		$before   = WPEL_Settings::all();
 		$was_on   = (int) WPEL_Settings::get( 'uninstall_delete' );
 		$was_own  = (int) WPEL_Settings::get( 'restrict_own' );
@@ -433,7 +457,8 @@ class WPEL_Admin {
 		self::go( 'wpel-settings' );
 	}
 
-	public static function handle_setup_page() {
+	private static function handle_setup_page() {
+		self::authorize( 'wpel_setup_page' );
 		$result = WPEL_Pages::setup();
 		if ( is_wp_error( $result ) ) {
 			self::notice_error( $result );
@@ -452,7 +477,8 @@ class WPEL_Admin {
 		exit;
 	}
 
-	public static function handle_health_check() {
+	private static function handle_health_check() {
+		self::authorize( 'wpel_health_check' );
 		WPEL_Health::scan( true );
 		set_transient(
 			WPEL_Health::NET_PREFIX . get_current_user_id(),

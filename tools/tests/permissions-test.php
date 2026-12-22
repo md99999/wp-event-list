@@ -178,7 +178,7 @@ $db = $GLOBALS['wpdb'];
 $db->add_event( array( 'title' => 'Mine', 'owner_id' => 1 ) );
 $item = $db->add_item( 1, 10, 2 );
 $db->t['reservations'][1] = (object) array( 'id' => 1, 'item_id' => $item, 'event_id' => 1, 'qty' => 2, 'status' => 'active', 'confirmation' => 'C1', 'name' => 'Pat', 'email' => 'p@example.com', 'phone' => '', 'created_at' => '2026-12-01 10:00:00' );
-$before = serialize( $db->t );
+$before = serialize( wpel_data_tables() );
 
 // Logged-in user with every capability except the one each call needs.
 $no_manage  = array_values( array_diff( WPEL_ALL_CAPS, array( 'wpel_manage' ) ) );
@@ -220,7 +220,7 @@ foreach ( $calls as $name => $c ) {
 	$r = call_user_func( $c[1] );
 	wpel_check( is_wp_error( $r ) && in_array( 'wpel_cap', $r->get_error_codes(), true ), "data layer: $name refused without its capability" );
 }
-wpel_check( serialize( $db->t ) === $before, 'data layer: nothing changed by the refused calls' );
+wpel_check( serialize( wpel_data_tables() ) === $before, 'data layer: nothing changed by the refused calls' );
 
 wpel_as_caps( $no_reports );
 wpel_check( array() === WPEL_Reservations::report( array() ), 'data layer: reservations report empty without wpel_reports' );
@@ -236,6 +236,137 @@ foreach ( array( 'WPEL_Reservations', 'WPEL_Attendees' ) as $cls ) {
 }
 
 wpel_check( is_wp_error( WPEL_Access::check( '' ) ) && is_wp_error( WPEL_Access::check( array( 'read' ) ) ), 'WPEL_Access::check refuses an empty or non-string capability' );
+
+/* ------------------ Every restricted read refuses on its own, whoever calls it. */
+foreach ( array( 'audit' => 'WPEL_Audit', 'health' => 'WPEL_Health', 'guide' => 'WPEL_Guide', 'pages' => 'WPEL_Pages', 'privacy' => 'WPEL_Privacy' ) as $file => $cls ) {
+	class_exists( $cls, false ) || require WPEL_DIR . 'includes/class-wpel-' . $file . '.php';
+}
+wpel_reset();
+$db = $GLOBALS['wpdb'];
+$db->add_event( array( 'title' => 'Mine', 'owner_id' => 1 ) );
+wpel_as_caps( array( 'read' ), 9 );
+wpel_check( array() === WPEL_Data::events() && 0 === WPEL_Data::archived_count(), 'campaign list (with closed and archived) empty for a Subscriber' );
+wpel_check( null === WPEL_Data::own_event( 1 ) && ! WPEL_Access::can_event( $db->t['events'][1] ), 'a Subscriber may not open a campaign, with Own campaigns only off' );
+wpel_check( array() === WPEL_Access::owners(), 'user names for the owner list: none without wpel_manage_all' );
+wpel_as_caps( array( 'wpel_manage', 'wpel_reports', 'wpel_manage_all' ), 9 );
+wpel_audit_clear();
+wpel_check( array() === WPEL_Audit::recent(), 'event log empty without manage_options' );
+$e = wpel_audit_entries();
+wpel_check( 1 === count( $e ) && 'access_denied' === $e[0][0], 'a refusal inside the plugin is logged' );
+wpel_check( array() === WPEL_Health::local_checks() && array() === WPEL_Health::web_checks(), 'health checks tell nothing without manage_options' );
+wpel_check( is_wp_error( WPEL_Pages::apply_template( 7, 'default' ) ), 'page layout cannot be chosen without manage_options' );
+wpel_check( is_wp_error( WPEL_Privacy::export( 'p@example.com' ) ) && is_wp_error( WPEL_Privacy::erase( 'p@example.com' ) ), 'privacy tools return an error, not an empty result, without WordPress\'s own privacy capabilities' );
+wpel_as_caps( array( 'read' ), 9 );
+wpel_check( '' === WPEL_Guide::html(), 'User Guide empty without wpel_manage' );
+
+// "Require login" holds where the sign-up is saved, not only on the form.
+wpel_reset( array( 'require_login' => 1 ) );
+$db = $GLOBALS['wpdb'];
+$db->add_event( array( 'rsvp_enabled' => 1 ) );
+$item   = $db->add_item( 1, 5 );
+$person = array( 'name' => 'Pat', 'email' => 'p@example.com', 'phone' => '555-123-4567' );
+wpel_as_caps( array() );
+$a = WPEL_Reservations::reserve( $item, 1, $person );
+$b = WPEL_Attendees::sign_up( 1, 1, $person );
+wpel_check( is_wp_error( $a ) && 'wpel_login' === $a->get_error_code() && is_wp_error( $b ) && 'wpel_login' === $b->get_error_code() && ! $db->t['reservations'] && ! $db->t['attendees'], 'require login: a visitor\'s sign-up is refused by the function that saves it' );
+wpel_as_caps( array( 'read' ), 9 );
+wpel_check( is_array( WPEL_Reservations::reserve( $item, 1, $person ) ) && is_array( WPEL_Attendees::sign_up( 1, 1, $person ) ), 'require login: a logged-in Subscriber may sign up' );
+$got = (array) WPEL_Reservations::get( 1 ) + (array) WPEL_Attendees::get( 1 );
+wpel_check( ! array_intersect( array( 'name', 'email', 'phone', 'user_id' ), array_keys( $got ) ), 'the confirmation page\'s rows carry no personal data' );
+
+/* ---- Every handler and screen file checks the capability in its own code. */
+$src = (string) file_get_contents( WPEL_DIR . 'admin/class-wpel-admin.php' );
+foreach ( WPEL_Admin::ACTIONS as $action => $def ) {
+	$m = new ReflectionMethod( 'WPEL_Admin', 'handle_' . $def[0] );
+	wpel_check( $m->isPrivate(), "$action: handler cannot be called from outside" );
+	wpel_check( 1 === preg_match( '/function handle_' . $def[0] . '\([^)]*\) \{\s*self::authorize\( \'' . $action . '\' \);/', $src ), "$action: handler checks its capability before anything else" );
+	$m->setAccessible( true );
+	wpel_as_caps( array_values( array_diff( WPEL_ALL_CAPS, array( $def[2] ) ) ) );
+	try {
+		$m->invokeArgs( null, $m->getNumberOfParameters() ? array( 1 ) : array() );
+		$out = 'ran';
+	} catch ( RuntimeException $e ) {
+		$out = $e->getMessage();
+	}
+	wpel_check( wpel_denied( $out ), "$action: handler refuses without {$def[2]} when reached directly" );
+}
+$screens = array( 'partials/health.php' => 'manage_options' );
+foreach ( WPEL_Admin::pages() as $p ) {
+	$screens[ $p[2] ] = $p[1];
+}
+foreach ( $screens as $file => $cap ) {
+	wpel_as_caps( array_values( array_diff( WPEL_ALL_CAPS, array( $cap ) ) ) );
+	ob_start();
+	include WPEL_DIR . 'admin/views/' . $file;
+	wpel_check( '' === trim( (string) ob_get_clean() ), "screen file $file prints nothing without $cap, whatever includes it" );
+}
+$names = array();
+foreach ( array( '', 'partials/' ) as $d ) {
+	foreach ( glob( WPEL_DIR . 'admin/views/' . $d . '*.php' ) as $f ) {
+		$names[] = $d . basename( $f );
+	}
+}
+wpel_check( ! array_diff( $names, array_keys( $screens ), array( 'index.php', 'partials/index.php' ) ), 'every screen file is covered above' );
+
+/*
+ * ---- Every public function that touches the database, options, users or the
+ * network either checks a capability itself or is listed here with the reason
+ * it must not. A new one fails until it does one or the other.
+ */
+$open = array(
+	// Public pages: what any visitor may see or do.
+	'WPEL_Data::event'              => 'campaign shown publicly; admin screens use own_event()',
+	'WPEL_Data::public_events'      => 'open campaigns only',
+	'WPEL_Data::items'              => 'public list',
+	'WPEL_Data::item'               => 'public list',
+	'WPEL_Reservations::get'        => 'confirmation page: no personal data in the row',
+	'WPEL_Attendees::get'           => 'confirmation page: no personal data in the row',
+	'WPEL_Attendees::insert_row'    => 'second half of sign_up() and reserve(), which check may_sign_up()',
+	'WPEL_Duplicates::lock_event'   => 'row lock inside a sign-up',
+	'WPEL_Duplicates::attendee_exists'    => 'yes or no, inside a sign-up',
+	'WPEL_Duplicates::reservation_exists' => 'yes or no, inside a sign-up',
+	// Numbers only.
+	'WPEL_Data::reservation_count'  => 'a count',
+	'WPEL_Attendees::count_for'     => 'a count',
+	'WPEL_Attendees::headcount'     => 'a count',
+	// Run by WordPress with no user (WP-CLI, a visitor's request after an update); no input.
+	'WPEL_DB::maybe_upgrade'        => 'only when the schema version differs',
+	'WPEL_DB::install'              => 'schema',
+	'WPEL_DB::install_caps'         => 'fixed grants, once',
+	'WPEL_DB::install_caps_v2'      => 'fixed grants, once',
+	'WPEL_DB::install_caps_v3'      => 'fixed removal, once',
+	'WPEL_DB::ensure_caps'          => 'fixed grants to Administrators',
+	'WPEL_Role::install'            => 'fixed role, once',
+	'WPEL_Settings::ensure_defaults' => 'fills in missing settings',
+	'WPEL_Pages::setup'             => 'creates the page only when missing',
+	// Lookups with nothing private in them, and the log's own writer.
+	'WPEL_Settings::all'            => 'settings the public form needs',
+	'WPEL_Pages::page_id'           => 'id of a public page',
+	'WPEL_Access::valid_owner'      => 'yes or no for one id, used by save_event()',
+	'WPEL_Access::owner_name'       => 'one display name, for a campaign already opened',
+	'WPEL_Audit::log'               => 'append only',
+);
+$gate  = '/WPEL_Access::check\(|self::check\(|current_user_can\(|WPEL_Access::is_staff\(|self::is_staff\(|may_sign_up\(|self::can_reassign\(|defined\( \'WP_UNINSTALL_PLUGIN\' \)/';
+$touch = '/\$wpdb->(?!prefix)|update_option\(|add_option\(|delete_option\(|get_option\(|update_post_meta\(|wp_insert_post\(|get_users\(|get_userdata\(|add_role\(|remove_role\(|->add_cap\(|->remove_cap\(|self_request\(|scandir\(/';
+$seen  = array();
+foreach ( glob( WPEL_DIR . 'includes/class-*.php' ) as $f ) {
+	$src = (string) file_get_contents( $f );
+	$cls = preg_match( '/^class (\w+)/m', $src, $c ) ? $c[1] : '';
+	if ( 'WPEL_Util' === $cls ) {
+		continue; // Formatting and request helpers.
+	}
+	$parts = preg_split( '/^\t((?:public|private) static function \w+)\(/m', $src, -1, PREG_SPLIT_DELIM_CAPTURE );
+	for ( $n = 1; $n < count( $parts ); $n += 2 ) {
+		$name = $cls . '::' . substr( $parts[ $n ], strrpos( $parts[ $n ], ' ' ) + 1 );
+		if ( 0 !== strpos( $parts[ $n ], 'public' ) || ! preg_match( $touch, $parts[ $n + 1 ] ) ) {
+			continue;
+		}
+		$seen[]  = $name;
+		$guarded = 1 === preg_match( $gate, $parts[ $n + 1 ] );
+		wpel_check( $guarded xor isset( $open[ $name ] ), "$name checks a capability itself, or is listed as open with the reason (guarded: " . ( $guarded ? 'yes' : 'no' ) . ')' );
+	}
+}
+wpel_check( ! array_diff( array_keys( $open ), $seen ), 'no stale entries in the open list: ' . implode( ', ', array_diff( array_keys( $open ), $seen ) ) );
 
 /* --------------------------------------------- No other entry points. */
 $root = rtrim( WPEL_DIR, '/' );

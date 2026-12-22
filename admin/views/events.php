@@ -9,6 +9,9 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+if ( true !== WPEL_Access::check( WPEL_DB::CAP ) ) {
+	return; // Checked here too, whatever included this file.
+}
 
 $wpel_edit_raw = WPEL_Util::get( 'edit' );
 $wpel_is_new   = 'new' === $wpel_edit_raw;

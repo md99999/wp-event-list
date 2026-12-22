@@ -56,6 +56,12 @@ class WPEL_Privacy {
 	}
 
 	public static function export( $email, $page = 1 ) {
+		// WordPress checks this too before it runs the tool. An error, not an empty
+		// result, so nobody takes a refusal for "nothing found".
+		$allowed = WPEL_Access::check( 'export_others_personal_data' );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		$email = strtolower( sanitize_email( (string) $email ) );
 		$data  = array();
 		$rows  = '' === $email ? array() : self::rows( $email, $page );
@@ -102,6 +108,10 @@ class WPEL_Privacy {
 	}
 
 	public static function erase( $email, $page = 1 ) {
+		$allowed = WPEL_Access::check( 'erase_others_personal_data' );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
 		global $wpdb;
 		$email = strtolower( sanitize_email( (string) $email ) );
 		if ( '' === $email ) {

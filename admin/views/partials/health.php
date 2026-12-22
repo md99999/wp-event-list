@@ -11,6 +11,9 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+if ( true !== WPEL_Access::check( 'manage_options' ) ) {
+	return; // Checked here too, whatever included this file.
+}
 
 $wpel_h_sections = WPEL_Health::local_checks();
 $wpel_h_web      = get_transient( WPEL_Health::NET_PREFIX . get_current_user_id() );

@@ -42,6 +42,9 @@ class WPEL_Guide {
 	 * @return string HTML built only from escaped text and this class's own tags.
 	 */
 	public static function html() {
+		if ( true !== WPEL_Access::check( WPEL_DB::CAP ) ) {
+			return '';
+		}
 		$md = self::load( WPEL_DIR . self::FILE );
 		return '' === $md ? '' : self::render( $md );
 	}

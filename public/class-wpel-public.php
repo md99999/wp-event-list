@@ -55,10 +55,7 @@ class WPEL_Public {
 
 	/** Can the current visitor reserve (the "require login" setting)? */
 	public static function may_reserve() {
-		if ( ! WPEL_Settings::get( 'require_login' ) ) {
-			return true;
-		}
-		return is_user_logged_in() && current_user_can( 'read' );
+		return WPEL_Access::may_sign_up();
 	}
 
 	/** This page's address, built by WordPress; never taken from the request. */

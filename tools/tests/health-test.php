@@ -138,7 +138,14 @@ $row = $m->invoke( null );
 wpel_check( 'warning' === $row['status'] && in_array( '.github/', $row['items'], true ), 'a repository checkout gets a warning that lists .github/' );
 wpel_check( false !== strpos( $row['detail'], 'release zip' ), 'the warning says how to fix it' );
 
+foreach ( array( 'scan', 'local_checks', 'web_checks' ) as $wpel_fn ) {
+	$r = WPEL_Health::$wpel_fn();
+	wpel_check( 'scan' === $wpel_fn ? ( $r['failed'] && ! $r['unexpected'] ) : array() === $r, "$wpel_fn() tells nothing without manage_options" );
+}
+wpel_check( array() === preg_grep( '/^wpel_health/', array_keys( $GLOBALS['wpel_t']['transients'] ) ), 'a refused scan is not cached' );
+wpel_as_caps( array( 'manage_options' ) );
 $scan = WPEL_Health::scan( true );
+wpel_check( ! $scan['failed'], 'an administrator gets the scan' );
 foreach ( array_keys( WPEL_Health::DEV_FILES ) as $rel ) {
 	wpel_check( ! in_array( $rel, $scan['unexpected'], true ), "$rel is reported once, by the development-files row, not again as unexpected" );
 }

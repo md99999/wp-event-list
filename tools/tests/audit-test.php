@@ -133,7 +133,7 @@ require WPEL_DIR . 'includes/class-wpel-privacy.php';
 require WPEL_DIR . 'public/class-wpel-public.php';
 require WPEL_DIR . 'admin/class-wpel-admin.php';
 
-const WPEL_STAFF = array( 'read', 'wpel_manage', 'wpel_reports', 'wpel_manage_all', 'manage_options', 'upload_files' );
+const WPEL_STAFF = array( 'read', 'wpel_manage', 'wpel_reports', 'wpel_manage_all', 'manage_options', 'upload_files', 'export_others_personal_data', 'erase_others_personal_data' );
 
 /** A name that breaks out of its CSV cell when the writer treats a backslash as an escape. */
 const WPEL_CSV_ATTACK = 'Pat \\",=1+1,"';
@@ -481,6 +481,7 @@ wpel_check( is_wp_error( $o['result'] ) && array() === $o['changed'], 'settings 
 
 // Privacy tools.
 $db = wpel_world();
+wpel_as_caps( WPEL_STAFF );
 WPEL_Privacy::erase( 'sam1@example.com' );
 wpel_check( 0 === (int) $db->t['reservations'][1]->user_id && 0 === (int) $db->t['attendees'][1]->user_id && 9 === (int) $db->t['reservations'][2]->user_id, 'erase also removes the link to the person\'s account, on their rows only' );
 wpel_check( 2 === (int) $db->t['reservations'][1]->qty && 2 === (int) $db->t['attendees'][1]->party_size, 'erase keeps the counts' );
